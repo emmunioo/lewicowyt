@@ -225,7 +225,7 @@ dependencies {
     // przechodnio jxl-coder; po jego usunięciu graf spadał do 1.1.0, więc przypinamy jawnie wersję już zweryfikowaną w gradle/verification-metadata.xml.
     implementation("androidx.fragment:fragment:1.5.4")
 
-    val composeBom = platform("androidx.compose:compose-bom:2026.06.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
