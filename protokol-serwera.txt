@@ -4,85 +4,43 @@
 
 Jak napisać własny serwer treści dla aplikacji lewicowYT — od zera, w dowolnym języku i na dowolnym silniku (Node.js, Go, Python, PHP, Rust, Java, nginx ze statycznymi plikami…), bez dostępu do kodu aplikacji.
 
-> **O tym dokumencie i zgodności z aplikacją:**  
-Niniejsza specyfikacja opisuje publiczny protokół komunikacji pomiędzy aplikacją lewicowYT 1.9-beta (versionCode 20) a serwerami społeczności: kontrakt manifestu, pliki treści, formaty multimediów, rejestrację powiadomień push (LEP / UnifiedPush) oraz kryptografię E2E (ECIES P-256). Wszystkie reguły walidacji, limity bajtów i zachowania brzegowe wynikają bezpośrednio ze zweryfikowanego kodu parsera aplikacji (`CommunityManifestParser.kt`, `CommunityHttpClient.kt`, `CommunityE2E.kt`). Dokument sprawdzono w praktyce: przykłady JSON z sekcji 20 przepuszczono przez rzeczywisty parser aplikacji (`ProtocolDocExampleTest.kt`); wektor E2E z sekcji 21 odtworzono bajt w bajt w Node.js, Javie (ścieżką deszyfracji aplikacji), Pythonie i Go; a samodzielny serwer w Pythonie (sekcja 20.6) przeszedł 27 testów zgodności, jego manifest i plik treści przyjął parser Androida, a budzik odszyfrowano ścieżką produkcyjną aplikacji.
-
-> **Czego ten dokument nie obiecuje:**  
-> Dokument nie opisuje niczego, czego aplikacja nie robi. Gdy dana zasada jest zalecaną praktyką architektoniczną lub konfiguracyjną serwera (np. nagłówki cache HTTP, parametry transkodowania ffmpeg), a nie twardym wymogiem aplikacji, oznaczona jest słowem **ZALECANE**.
-
-> **Konwencje i rozróżnienie wymagań (RFC 2119):**  
-> - **MUSI (Wymóg aplikacji)** — warunek bezwzględny protokołu. Niespełnienie powoduje odrzucenie manifestu, pominięcie elementu lub błąd połączenia (np. `contractVersion: 1`, brak treści w manifeście, hosty mediów, E2E P-256).  
-> - **ZALECANE (Dobra praktyka)** — zalecana praktyka inżynieryjna optymalizująca transfer, prywatność lub wydajność (np. nagłówki cache, jitter wysyłki, automatyczna transkodacja mediów). Pominięcie zalecenia nie powoduje odrzucenia serwera przez aplikację.  
-> - **Rozmiar manifestu i limit odpowiedzi HTTP:** twardy limit pojedynczej odpowiedzi tekstowej HTTP w aplikacji wynosi 1 000 000 znaków UTF-16 (`CommunityHttpClient`). Ponieważ manifest nie zawiera wpisów ani postów, lecz jedynie listę ścieżek w `content` (max 10 000 plików), typowy manifest waży zaledwie kilka kilobajtów (1–10 KB). ZALECANE: rotuj tablicę `content` (np. trzymaj 50–200 najnowszych plików lub wpisy z ostatnich 30–90 dni) zamiast kumulować tysiące starych ścieżek w nieskończoność.
+> **O tym dokumencie.** Powstał od nowa 2026-11-08 na podstawie kodu źródłowego: parsera manifestu, klienta HTTP, pobierania obrazów i multimediów oraz odbioru push w aplikacji lewicowYT 1.9-beta (versionCode 20) i serwera referencyjnego 1.8.1. Reguły, limity i liczby pochodzą z kodu; to, co jest wskazówką spoza kodu aplikacji (np. biblioteki kryptograficzne, ustawienia proxy, polecenia ffmpeg), jest oznaczone jako **ZALECANE** albo „wskazówka”. Na końcu jest [mapa źródeł](#22-mapa-źródeł), z której da się każdą regułę sprawdzić. Dokument sprawdzono też w praktyce: przykłady JSON z sekcji 20 przepuszczono przez prawdziwy parser aplikacji; wektor E2E z sekcji 21 odtworzono bajt w bajt w Node.js, Javie (ścieżką deszyfracji aplikacji), Pythonie i Go; a serwer napisany wyłącznie z tego dokumentu (sekcja 20.6) przeszedł 27 testów zgodności, jego manifest i plik treści przyjął prawdziwy parser, a budzik odszyfrowano ścieżką aplikacji. Nie testowano natomiast połączenia z telefonem — pętla odbioru LEP w samej aplikacji opisana jest według jej kodu.
+>
+> **Aktualizacja 1.10-beta (2026-12-06).** Zmiany względem 1.9-beta, które dotyczą serwera: (1) domyślnie także serwery w zwykłym internecie są odpytywane przez wbudowany Tor (opcja „Serwery społeczności przez Tor”) — sekcje 5.3, 12.1 i 16; (2) zewnętrzny dystrybutor UnifiedPush i FCM działają tylko w trybie „Nieprywatny Tor”, domyślnie wyłączonym — sekcje 12.5 i 12.6; (3) serwer można dodać pseudodomeną `.lewyt` z rejestru nazw — sekcja 4; (4) ochrona przed powtórką budzika trwa 3 godziny 10 minut — sekcja 12.7.
+>
+> **Czego ten dokument nie obiecuje.** Nie opisuje niczego, czego aplikacja nie robi. Gdy coś jest tylko praktyką serwera referencyjnego, a nie wymogiem aplikacji, stoi przy tym słowo **ZALECANE**.
 
 **Jak czytać:**
 
 - **MUSI** — aplikacja odrzuci albo zignoruje element, który tego nie spełnia (cały serwer, pozycję, pole albo plik).
-- **ZALECANE** — zalecana dobra praktyka architektoniczna; pominięcie nie powoduje odrzucenia serwera przez aplikację.
-- Liczby z jednostkami stanowią twarde limity. „Znak” oznacza znak UTF-16 (`String.length` w środowisku Java/Kotlin).
-
-
----
-
-## ⚡ Szybka ściągawka dewelopera (Cheat Sheet & TL;DR)
-
-### Główne punkty końcowe (Endpoints)
-
-| Metoda | Ścieżka | Format | Wymóg protokołu (MUSI) | Dobra praktyka (ZALECANE) |
-|---|---|---|---|---|
-| `GET` | `/manifest.json` | JSON UTF-8 | `contractVersion: 1`, brak treści w manifeście, max 1 000 000 znaków, ten sam host | Obsługa `ETag` + `304 Not Modified`, lekki manifest (< 50 KB, rotacja `content`) |
-| `GET` | `/post/<id>.json` | JSON UTF-8 | Bezpośredni GET (zero przekierowań `3xx`), ten sam host, max 1 000 000 znaków | Nagłówek `Cache-Control: no-cache` (aby edycje nie utknęły w cache pośredników) |
-| `GET` | `/media/<nazwa>.<ext>` | Binarny | Ten sam host co serwer, dozwolone rozszerzenia (`jxl/avif/webp`, `opus`, `mp4`), faststart w MP4 | Nagłówki `Cache-Control: public, max-age=86400` oraz `X-Content-Type-Options: nosniff` |
-| `POST` | `/push/register` | JSON UTF-8 | Ten sam host, idempotencja (`200 OK`), obsługa surowego klucza P-256 (65 B, 0x04) | Walidacja SSRF dla adresów zewnętrznych dystrybutorów, rate-limiting |
-| `POST` | `/push/unregister` | JSON UTF-8 | Idempotencja (`200 OK` także dla nieznanego adresu) | Wyczyszczenie subskrypcji w kolejce w ciągu kilku sekund |
-| `POST` | `/lep/pub/<temat>` | Raw Text | Ciało to surowy tekst (zaszyfrowany blob Base64), max 16 KiB | Generowanie rosnącego identyfikatora `seq` (np. timestamp ms) |
-| `GET` | `/lep/sub/<temat>` | JSON UTF-8 | Długie odpytywanie ~50 s, natychmiastowa odpowiedź przy `wait=0`, monotoniczne `seq` | Nieusuwanie wiadomości po odczycie (okno retencji w kolejce tematu) |
-
-### 5 kardynalnych zasad sukcesu:
-1. **`contractVersion: 1`** — jedyna wspierana wersja. Jakakolwiek inna odrzuca serwer.
-2. **Manifest nie zawiera treści (`content: ["post/1.json"]`)** — wpisanie list `posts`, `memes` do manifestu powoduje ich ignorowanie. Treść MUSI być w plikach!
-3. **Domyślny port to `2137`** — brak podania portu w adresie zawsze dopełnia do `:2137` (dla HTTPS, LAN i Tor). Słuchasz na `:443`? Użytkownik musi wpisać `:443` w aplikacji!
-4. **Reguła tego samego hosta (anty-beacon)** — wszystkie obrazy, multimedia, pliki i endpointy push MUSZĄ być serwowane z tego samego hosta co serwer.
-5. **Zero przekierowań (`3xx`)** — aplikacja nie podąża za przekierowaniami. Każdy zasób musi odpowiadać bezpośrednio kodem `200` (lub `304`).
-
----
+- **ZALECANE** — nic się nie zepsuje, ale tak działa serwer referencyjny albo tak jest rozsądnie.
+- **Serwer referencyjny** — katalog `serwer społeczności idiotoodporny` (Node.js, bez zależności); jest przykładem, a nie wzorcem do ślepego kopiowania.
+- Liczby z jednostkami są dosłownie z kodu. „Znak” oznacza znak UTF-16 (`String.length` w Javie), bo tak liczy aplikacja.
 
 ## Spis treści
 
-### CZĘŚĆ I: SZYBKI START I ARCHITEKTURA
-- 1. [Przegląd i architektura systemu](#1-przegląd)
-- 2. [Szybki start: najmniejszy działający serwer](#2-szybki-start-najmniejszy-działający-serwer)
-- 3. [Zasady nadrzędne i model zaufania](#3-zasady-nadrzędne)
-- 4. [Adres serwera, port 2137 i reguła tego samego hosta](#4-adres-serwera)
-
-### CZĘŚĆ II: KONTRAKT DANYCH I API
-- 5. [Pobieranie HTTP: żądania, nagłówki, ETag i kody błędów](#5-pobieranie-żądania-nagłówki-błędy)
-- 6. [Manifest serwera (/manifest.json)](#6-manifest)
-- 7. [Pozycje treści (posts, foreignItems, articles, memes, ads, contests, creators)](#7-pozycje-treści)
-- 8. [Tożsamość pozycji, unikalne klucze, aktualizacje i usuwanie](#8-tożsamość-pozycji-aktualizacje-i-usuwanie)
-- 9. [Pliki treści (/post/*.json)](#9-pliki-treści)
-
-### CZĘŚĆ III: MULTIMEDIA
-- 10. [Multimedia: obrazy (JXL/AVIF/WebP), dźwięk (Opus), wideo (H.265/H.264)](#10-multimedia-obrazy-dźwięk-wideo)
-
-### CZĘŚĆ IV: SYSTEM POWIADOMIEŃ I KRYPTOGRAFIA E2E
-- 11. [Powiadomienia o treści na urządzeniu](#11-powiadomienia-o-treści)
-- 12. [Push: rejestracja, wyrejestrowanie i wbudowany protokół LEP](#12-push-rejestracja-i-dostarczanie-budzików)
-- 13. [Szyfrowanie E2E budzika (ECIES P-256 + AES-GCM + HKDF)](#13-szyfrowanie-e2e-budzika)
-
-### CZĘŚĆ V: TRYBY SPECJALNE
-- 14. [Serwer główny: filmy z YouTube i deklaracja primaryFeed](#14-serwer-główny-filmy-z-youtube)
-- 15. [Serwery w sieci Tor (.onion) oraz w sieci lokalnej (LAN)](#15-serwery-onion-i-serwery-w-sieci-lokalnej)
-
-### CZĘŚĆ VI: PRZEWODNIK DEWELOPERA I REFERENCJA
-- 16. [Zalecenia produkcyjne dla operatora](#16-zalecenia-dla-operatora)
-- 17. [Zbiorcza tabela limitów i zachowań brzegowych](#17-zbiorcza-tabela-limitów)
-- 18. [Zgodność wsteczna i ewolucja kontraktu](#18-zgodność-i-ewolucja-kontraktu)
-- 19. [Budowa serwera, przewodnik wdrożeniowy i lista kontrolna](#19-budowa-serwera-i-lista-kontrolna)
-- 20. [Sprawdzone przykłady JSON i szablon serwera w Pythonie](#20-przykłady)
-- 21. [Wektor testowy E2E oraz kody szyfrowania (Node.js, Python, Go)](#21-wektor-testowy-e2e-i-kod-szyfrowania)
-- 22. [Mapa kodu źródłowego aplikacji lewicowYT](#22-mapa-źródeł)
-
+1. [Przegląd](#1-przegląd)
+2. [Szybki start: najmniejszy działający serwer](#2-szybki-start-najmniejszy-działający-serwer)
+3. [Zasady nadrzędne](#3-zasady-nadrzędne)
+4. [Adres serwera](#4-adres-serwera)
+5. [Pobieranie: żądania, nagłówki, błędy](#5-pobieranie-żądania-nagłówki-błędy)
+6. [Manifest](#6-manifest)
+7. [Pozycje treści](#7-pozycje-treści)
+8. [Tożsamość pozycji, aktualizacje i usuwanie](#8-tożsamość-pozycji-aktualizacje-i-usuwanie)
+9. [Pliki treści](#9-pliki-treści)
+10. [Multimedia: obrazy, dźwięk, wideo](#10-multimedia-obrazy-dźwięk-wideo)
+11. [Powiadomienia o treści](#11-powiadomienia-o-treści)
+12. [Push: rejestracja i dostarczanie budzików](#12-push-rejestracja-i-dostarczanie-budzików)
+13. [Szyfrowanie E2E budzika](#13-szyfrowanie-e2e-budzika)
+14. [Serwer główny: filmy z YouTube](#14-serwer-główny-filmy-z-youtube)
+15. [Serwery .onion i serwery w sieci lokalnej](#15-serwery-onion-i-serwery-w-sieci-lokalnej)
+16. [Zalecenia dla operatora](#16-zalecenia-dla-operatora)
+17. [Zbiorcza tabela limitów](#17-zbiorcza-tabela-limitów)
+18. [Zgodność i ewolucja kontraktu](#18-zgodność-i-ewolucja-kontraktu)
+19. [Budowa serwera i lista kontrolna](#19-budowa-serwera-i-lista-kontrolna)
+20. [Przykłady](#20-przykłady)
+21. [Wektor testowy E2E i kod szyfrowania](#21-wektor-testowy-e2e-i-kod-szyfrowania)
+22. [Mapa źródeł](#22-mapa-źródeł)
 
 ## 1. Przegląd
 
@@ -167,7 +125,7 @@ W aplikacji: Ustawienia → Serwery społeczności → dodaj serwer → wpisz ad
 
 To jest model zaufania aplikacji. Wynikają z niego prawie wszystkie reguły niżej, więc warto je znać, zanim zacznie się pisać serwer.
 
-1. **Wszystko, co przychodzi z serwera, jest niezaufane.** Parser jest tolerancyjny: niepoprawny lub uszkodzony fragment oznacza zwykle pominięcie jednej pozycji albo pola, nigdy awarię aplikacji. Ale brak regulaminu, nieznana wersja kontraktu albo nieznany `transport` oznaczają, że **cały serwer jest ignorowany**.
+1. **Wszystko, co przychodzi z serwera, jest niezaufane.** Parser jest tolerancyjny: zepsuty fragment oznacza zwykle pominięcie jednej pozycji albo pola, nigdy wyjątek ani awarię aplikacji. Ale brak regulaminu, nieznana wersja kontraktu albo nieznany `transport` oznaczają, że **cały serwer jest ignorowany**.
 2. **Aplikacja tylko pobiera (GET).** Manifest, pliki treści, obrazy, audio i wideo to zawsze pojedynczy zwykły GET, bez ciała, bez ciasteczek, bez zapytań o fragment (`Range`), bez nagłówków identyfikujących użytkownika. Wyjątki: `POST` rejestracji i wyrejestrowania push oraz `GET` długiego odpytywania LEP.
 3. **Stały nagłówek `User-Agent: lewicowYT`** we wszystkich żądaniach do serwera społeczności (manifest, pliki treści, obrazy, multimedia, rejestracja, LEP) — taki sam u każdego użytkownika. Dla manifestu i plików treści idzie też `Accept: application/json`.
 4. **Reguła tego samego hosta (anty-beacon).** Aplikacja pobiera automatycznie wyłącznie to, co leży na **tym samym hoście** co adres serwera wpisany przez użytkownika. Dotyczy to obrazów (`imageUrl`, `notifyImageUrl`, `authorImageUrl`), audio, wideo, plików treści oraz adresów `push.register` i `push.unregister`. Porównanie: host zapisany małymi literami, bez początkowego `www.`; **port nie jest porównywany**, a dla obrazów i multimediów nie jest porównywany także schemat (musi być po prostu dozwolony: `https`, a `http` tylko dla onion i LAN — punkt 5). Dla plików treści schemat musi być taki sam jak adresu serwera. Obraz z obcego hosta jest po prostu pomijany — pozycja zostaje. Dzięki temu serwer nie może kazać aplikacji pobrać „beacona” z cudzego trackera, który poznałby IP czytelnika. Odnośniki (`url`) nie podlegają tej regule, bo otwiera je człowiek ręcznie — muszą za to być `https`.
@@ -193,26 +151,35 @@ Użytkownik może wpisać adres skrócony; aplikacja dopełnia go według stały
 
 Wnioski dla serwera:
 
-> [!WARNING]
-> **Domyślny port to 2137** — dla `https`, dla `http` w LAN i dla `.onion` (port wirtualny usługi onion też ma być 2137). Jeśli chcesz słuchać na 443, użytkownik musi wpisać adres z jawnym `:443`. 
+- **Domyślny port to 2137** — dla `https`, dla `http` w LAN i dla `.onion` (port wirtualny usługi onion też ma być 2137). Jeśli chcesz słuchać na 443, użytkownik musi wpisać adres z jawnym `:443`. Serwer referencyjny rozwiązuje to, obsługując HTTP i TLS na jednym porcie (rozróżnia po pierwszym bajcie połączenia).
 - **Ścieżka domyślna to `/manifest.json`.** Serwer powinien też odpowiadać manifestem na `/`.
-- Adresy w manifeście (`push.register`, obrazy, media…) **MUSZĄ** mieć ten sam host co adres wpisany przez użytkownika. Jeśli serwer jest dostępny pod kilkoma nazwami, **buduj adresy z nagłówka `Host` żądania** (pamiętaj o odesłaniu nagłówka `Vary: Host`) albo ustal jeden adres kanoniczny i polecaj tylko jego.
+- Adresy w manifeście (`push.register`, obrazy, media…) **MUSZĄ** mieć ten sam host co adres wpisany przez użytkownika. Jeśli serwer jest dostępny pod kilkoma nazwami, **buduj adresy z nagłówka `Host` żądania** (serwer referencyjny tak robi; dlatego odpowiada `Vary: Host`) albo ustal jeden adres kanoniczny i polecaj tylko jego.
 
 **Tożsamość serwera w aplikacji** (`serverId`) to pierwsze 16 znaków szesnastkowych SHA-256 z adresu wpisanego przez użytkownika (przycięty, małymi literami) — **nie z manifestu**. Dzięki temu jeden serwer nie może podszyć się pod identyfikator innego. Zmiana adresu = nowy serwer dla aplikacji (nowa zgoda, nowe dane).
 
-### 4.1. Adresy alternatywne (`altEndpoints`)
+### Adresy alternatywne (`altEndpoints`)
 
-Służą obejściu problemów z hairpin-NAT (NAT loopback), gdy telefon jest w tej samej sieci domowej co serwer, a router nie odsyła ruchu do własnego publicznego IP. Reguły:
+Służą jednemu: obejściu zepsutego hairpin-NAT, gdy telefon jest w tej samej sieci domowej co serwer, a router nie odsyła ruchu do własnego publicznego IP. Reguły:
 
 - tylko **`http://` na adresie prywatnym/LAN** (np. `http://192.168.0.10:2137`); publiczne adresy i `https` są odrzucane; maks. 8 wpisów;
 - wpis jest normalizowany jak adres wpisany przez użytkownika (brak portu → 2137, brak ścieżki → `/manifest.json`);
-- aplikacja próbuje alternatyw **dopiero, gdy adres główny zawiedzie**, i tylko jako zastępstwo (failover); odpowiedź z adresu LAN **musi mieć ten sam regulamin** co ostatnio znany (inaczej jest odrzucana), a jej `deletions` i `push` są ignorowane;
+- wpis **musi wskazywać plik `.json`** i nie może mieć query, fragmentu ani danych logowania; adresy loopback (`localhost`, `127.x`, `::1`) i link-local (`169.254.x`, `fe80::`) są odrzucane, także gdy zapisała je starsza wersja aplikacji;
+- aplikacja próbuje alternatyw **dopiero, gdy adres główny zawiedzie**, i tylko jako zastępstwo (failover); odpowiedź z adresu LAN **musi mieć ten sam regulamin** co ostatnio znany (inaczej jest odrzucana), a jej `deletions` są ignorowane. Konfiguracja zaufania (`push`, klucze i relaye `delivery`, `primaryFeed`, `canBePrimary`) zostaje z ostatniego manifestu pobranego z adresu głównego;
 - dla serwerów `.onion` alternatyw nie ma — serwer onion zostaje wyłącznie w Torze.
 
 Dwie konsekwencje failoveru LAN, o których łatwo zapomnieć:
 
 - **Aplikacja czyta odpowiedź z adresu LAN tak, jakby przyszła z adresu głównego:** obrazy i `push` przyjmuje tylko z hosta **głównego** (kanonicznego), a pozycje rozpoznaje po tych samych `url`. Serwer, który buduje adresy z nagłówka `Host`, powinien więc na żądanie przychodzące na adres LAN oddać **ten sam manifest co z adresu głównego** (obrazy `https://<domena>/…`, te same `url`) — inaczej obraz mema (wymagany) zostanie odrzucony, a pozycje się zdublują.
 - **Przy pierwszym dodaniu serwera obejście nie działa:** aplikacja nie zna jeszcze skrótu regulaminu, więc odpowiedź z LAN zostanie odrzucona. Failover działa dopiero po pierwszym udanym pobraniu z adresu głównego (do testów wpisz adres LAN jako adres główny).
+
+### Pseudodomeny `.lewyt` (od 1.10-beta)
+
+Zamiast adresu użytkownik może wpisać nazwę z rejestru nazw lewicowYT, np. `default.lewyt`. Rejestr to publiczne repozytorium GitHub `emmunioo/pseudo-dns`; nazwę rejestruje się bez opłat zgłoszeniem z konta GitHub.
+
+- Aplikacja pobiera rejestr **wyłącznie przez wbudowany Tor**: podpisany Ed25519 indeks `rejestr/indeks.json` (wersja, termin ważności, SHA-256 każdego pliku litery) i tylko plik pierwszej litery nazwy — GitHub nie poznaje całej nazwy. Indeks podpisany nieznanym kluczem, przeterminowany albo starszy niż najwyższa wersja, którą aplikacja już widziała, jest odrzucany.
+- Wpis może podawać adres `.onion` (`http://` + 56 znaków + `.onion`) i/lub publiczny adres `https://`. Aplikacja wybiera `.onion`; sam adres `https` przyjmuje tylko wtedy, gdy ruch do serwerów w zwykłym internecie idzie przez Tora (opcja domyślnie włączona). Adresy IP, nazwy lokalne, query i dane logowania w adresie są odrzucane.
+- Po rozwiązaniu nazwy serwer jest dodawany **pod adresem z rejestru** — od tego adresu liczy się `serverId` i obowiązują wszystkie reguły tej sekcji (ten sam host w manifeście itd.). Lista serwerów pokazuje nazwę zamiast adresu `.onion`, z dopiskiem rodzaju połączenia.
+- **Raz na dobę** aplikacja rozwiązuje ponownie nazwy dodanych serwerów. Gdy nazwa wskazuje inny adres, **nie podmienia serwera sama**: proponuje użytkownikowi przeniesienie (nowy adres = nowy serwer, nowy regulamin i nowa zgoda; stary serwer jest usuwany, a push u niego wyrejestrowany). Dzięki temu operator może przenieść serwer na inny host bez aktualizacji aplikacji — wystarczy zmienić wpis w rejestrze i utrzymać stary adres, aż użytkownicy się przeniosą.
 
 ## 5. Pobieranie: żądania, nagłówki, błędy
 
@@ -261,6 +228,8 @@ Rozróżnienie „trwała / tymczasowa” ma znaczenie przede wszystkim przy pli
 | Rejestracja push (POST) | domyślne limity biblioteki HTTP (OkHttp: 10 s połączenie i odczyt) | — | odpowiadaj w ciągu kilku sekund |
 | LEP długie odpytywanie | — | 70 s | 90 s |
 
+**Od 1.10-beta** limity z wierszy `.onion` dotyczą **każdego połączenia przez Tor** — także z serwerem w zwykłym internecie, gdy włączona jest opcja „Serwery społeczności przez Tor” (domyślnie tak). Wiersze „clearnet” obowiązują wtedy tylko dla serwerów w sieci lokalnej i dla użytkowników, którzy tę opcję wyłączyli. Rejestracja push przez Tor ma limity klienta Tor: 30 s połączenie i odczyt, 60 s całe żądanie.
+
 Aplikacja pobiera przez prywatnego klienta HTTP: DoH, `followRedirects=false`, ponawianie przy błędzie połączenia włączone. Kompresją transportową (np. gzip) zajmuje się biblioteka HTTP (OkHttp) — nie jest to wymóg protokołu, ale nie szkodzi.
 
 ### 5.4. Kiedy aplikacja pyta o manifest
@@ -283,123 +252,25 @@ Aplikacja **nie** wysyła `Range`, więc serwer nie musi go obsługiwać (ale st
 | `contractVersion` | liczba całkowita | **tak** | Musi być **1**. Inna wartość (także wyższa) = serwer ignorowany. |
 | `name` | tekst | **tak** | Po przycięciu niepusty; ucinany do **200** znaków. |
 | `description` | tekst | nie | Ucinany do **2000** znaków. |
-| `transport` | tekst | **tak** | Jedna z wartości: `fcm`; `https`, `https_poll`, `https-poll`, `poll`; `onion`, `onion_poll`, `onion-poll`, `tor` (wielkość liter bez znaczenia). Inna = serwer ignorowany. **Pole nie zmienia zachowania sieci** — klasę połączenia (https / onion / LAN) wyznacza adres URL serwera, a nie `transport`. Poprawna wartość to formalny warunek wejścia. |
-| `terms` | obiekt | **tak** | `text` (**tak**, niepusty po przycięciu; bez górnego limitu) i `version` (domyślnie `"1"`, ucinane do 64 znaków; tylko do pokazania). Szczegóły w sekcji 6.1. |
-| `capabilities` | tablica tekstów | nie | Które listy treści aplikacja ma czytać. Nieznane wartości pomijane. Pełna lista nazw i aliasów w sekcji 6.2. |
+| `transport` | tekst | **tak** | Jedna z wartości: `fcm`; `https`, `https_poll`, `https-poll`, `poll`; `onion`, `onion_poll`, `onion-poll`, `tor` (wielkość liter bez znaczenia). Inna = serwer ignorowany. **Pole nie zmienia zachowania sieci** — klasę połączenia (https / onion / LAN) wyznacza adres, a nie `transport`. Poprawna wartość to warunek wejścia. |
+| `terms` | obiekt | **tak** | `text` (**tak**, niepusty po przycięciu; bez górnego limitu) i `version` (domyślnie `"1"`, ucinane do 64 znaków; tylko do pokazania). Szczegóły niżej. |
+| `capabilities` | tablica tekstów | nie | Które listy treści aplikacja ma czytać. Nieznane wartości pomijane. Aliasy niżej. |
 | `canBePrimary` | wartość logiczna | nie (domyślnie `false`) | Serwer deklaruje, że nadaje się na serwer główny (sekcja 14). |
 | `push` | obiekt | nie | Konfiguracja powiadomień (sekcja 12). |
-| `altEndpoints` | tablica tekstów | nie | Adresy LAN (sekcja 4.1). |
+| `altEndpoints` | tablica tekstów | nie | Adresy LAN (sekcja 4). |
 | `linkPlatforms` | tablica obiektów | nie | Platformy odnośników. |
 | `primaryFeed` | obiekt | nie | Deklaracja serwera głównego (sekcja 14). |
 | `content` | tablica | nie | Nazwy plików treści (sekcja 9). |
 | `contentVersions` | obiekt | nie | Wersje plików treści (sekcja 9). |
-
-> **Klucze treści oraz `deletions` nie występują w `manifest.json`:** Parser aplikacji ignoruje wpisy `posts`, `memes`, `articles`, `foreignItems`, `ads`, `contests`, `creators` oraz `deletions` w głównym manifeście (`CommunityManifestParser.kt:77-80`). Wszystkie te elementy muszą być serwowane w osobnych plikach zadeklarowanych w tablicy `content` (sekcja 6.5 i 9.2).
-
-### 6.0. Definicje typów TypeScript (Interfejs kontraktu)
-
-```typescript
-/** Klasa transportu manifestu (wartości kanoniczne oraz akceptowane aliasy) */
-export type TransportKind =
-  | "https" | "https_poll" | "https-poll" | "poll"
-  | "onion" | "onion_poll" | "onion-poll" | "tor"
-  | "fcm";
-
-/** Zdolności decydujące, które listy treści są parsowane przez aplikację */
-export type Capability =
-  | "youtube_community_posts"      // Wpisy społeczności YouTube (aliasy: "yt_community", "community_posts")
-  | "foreign_platform_items"       // Pozycje z innych platform: Mastodon, Twitter/X (aliasy: "foreign_platforms", "platforms")
-  | "media_publications"          // Publikacje medialne, artykuły, newslettery (aliasy: "media", "articles", "artykuly", "newsletters")
-  | "memes"                       // Memy graficzne i krótkie wideo (aliasy: "memy", "meme")
-  | "ads"                         // Ogłoszenia i reklamy link-only (alias: "reklamy")
-  | "contests"                    // Konkursy i zbiórki link-only (alias: "konkursy")
-  | "community_creators";         // Dodatkowi twórcy YouTube (alias: "creators")
-
-/** Główny manifest serwera: GET /manifest.json */
-export interface CommunityManifest {
-  /** Wersja kontraktu: ZAWSZE 1 (inna wartość bezwzględnie odrzuca serwer) */
-  contractVersion: 1;
-
-  /** Nazwa serwera (1-200 znaków) */
-  name: string;
-
-  /** Opis serwera (max 2000 znaków) */
-  description?: string;
-
-  /** Klasa transportu */
-  transport: TransportKind;
-
-  /** Regulamin serwera: akceptacja użytkownika wymagana do pobierania treści */
-  terms: {
-    /** Etykieta wersji prezentowana użytkownikowi (np. "1", "2.0") */
-    version?: string;
-    /** Treść regulaminu: skrót SHA-256 tego tekstu stanowi tożsamość zgody w aplikacji! */
-    text: string;
-  };
-
-  /** Zadeklarowane zdolności serwera */
-  capabilities?: Capability[];
-
-  /** Czy serwer może zastąpić wbudowane źródło powiadomień YouTube */
-  canBePrimary?: boolean;
-
-  /** Konfiguracja budzików push */
-  push?: {
-    /** URL rejestracji urządzenia (ten sam host co manifest!) */
-    register: string;
-    /** URL wyrejestrowania urządzenia (ten sam host!) */
-    unregister?: string;
-    /** Opcjonalny zewnętrzny przekaźnik LEP */
-    relay?: string;
-    /** Awaryjna konfiguracja FCM */
-    fcm?: {
-      projectId: string;
-      appId: string;
-      apiKey: string;
-      senderId: string;
-    };
-    requiresNonPrivateTor?: boolean;
-  };
-
-  /** Awaryjne adresy LAN http:// do obejścia problemu Hairpin-NAT (max 8) */
-  altEndpoints?: string[];
-
-  /** Zewnętrzne platformy linków (max 30) */
-  linkPlatforms?: Array<{
-    id: string;
-    name: string;
-    hosts?: string[];
-  }>;
-
-  /** Lista plików z treścią (ścieżki względne lub URL-e tego samego hosta, max 10 000) */
-  content?: string[] | Array<{ name: string; v?: string }>;
-
-  /** Opcjonalna mapa wersji plików treści: {"ścieżka": "wersja"} */
-  contentVersions?: Record<string, string>;
-
-  /** Deklaracja feedu serwera głównego */
-  primaryFeed?: {
-    creators?: string[];
-    videos?: Array<{
-      channelId: string;
-      videoId: string;
-      publishedAtMillis?: number;
-    }>;
-  };
-
-  // KARDYNALNA ZASADA ARCHITEKTURY:
-  // Klucze 'posts', 'memes', 'articles', 'foreignItems', 'ads', 'contests', 'creators', 'deletions'
-  // są ignorowane podczas parsowania /manifest.json (CommunityManifestParser.kt:77-80).
-  // Treść jest odczytywana wyłącznie z osobnych plików zadeklarowanych w 'content' przez parseContentFile() (CommunityManifestParser.kt:127-134)!
-}
-```
+| `deletions` | tablica tekstów | nie | Adresy pozycji do usunięcia (sekcja 8). |
+| `creators`, `posts`, `foreignItems`, `articles`, `memes`, `ads`, `contests` | tablice obiektów | nie | Pozycje treści (sekcja 7). Czytane **tylko** dla zdolności zadeklarowanych w `capabilities`. |
 
 ### 6.1. Regulamin i zgoda
 
 - `terms.text` jest pokazywany użytkownikowi w całości. **Tożsamością regulaminu jest SHA-256 (szesnastkowo) tekstu po przycięciu białych znaków z obu końców** — nie `version`. Zmiana choćby jednego znaku wymusza **ponowną zgodę**, nawet gdy serwer nie zmieni `version`.
 - Zmiana regulaminu: aplikacja przestaje zapisywać nową treść, przestaje rejestrować push i pokazuje użytkownikowi „Przejrzyj regulamin”. Zakładka i powiadomienia wracają po akceptacji.
 - ZALECANE: regulamin napisany prostym językiem — co serwer robi z adresem dostarczenia powiadomień, jak długo trzyma logi, kto go prowadzi. Serwer `.onion` wymagający FCM **musi** to wprost napisać w regulaminie (sekcja 15).
-- Cały manifest (z regulaminem) musi się zmieścić w 1 000 000 znaków (sekcja 5.2). Ponieważ manifest nie zawiera treści postów, typowy plik ma kilka kilobajtów (1–10 KB); ZALECANE jest trzymanie zwięzłego regulaminu i regularna rotacja listy plików w `content`.
+- Cały manifest (z regulaminem) musi się zmieścić w 1 000 000 znaków (sekcja 5.2); serwer referencyjny trzyma go poniżej 900 000.
 
 ### 6.2. Zdolności i ich aliasy
 
@@ -429,9 +300,10 @@ Wartość w `capabilities` rozpoznawana jest bez względu na wielkość liter. P
 
 | Pole | Wymagane | Reguły |
 |---|---|---|
-| `register` | **tak** (bez niego cały blok `push` jest pomijany) | `https`, `.onion` albo `http` w LAN; host **taki sam** jak adres serwera. Ścieżka dowolna (np. standardowe `/push/register`). |
+| `register` | **tak** (bez niego cały blok `push` jest pomijany) | `https`, `.onion` albo `http` w LAN; host **taki sam** jak adres serwera. Ścieżka dowolna (serwer referencyjny używa `/push/register`, testowy serwer domyślny — `/register`). |
 | `unregister` | nie | Jak wyżej. Bez niego aplikacja nie ma jak cofnąć rejestracji i serwer sam musi wygaszać martwe adresy. |
 | `relay` | nie | Baza relaya LEP (sekcja 12.4), gdy serwer sam nie hostuje LEP. Dla serwera `.onion` albo LAN relay **musi mieć ten sam host** co serwer; dla serwera `https` relay może być innym hostem `https` (nie `.onion`, nie LAN). Niedozwolony relay jest ignorowany. |
+| `relays` | nie | Lista baz relayów LEP (do 8 adresów `https`, w tej samej klasie transportu co `relay`) — **sharding po temacie**. Aplikacja wybiera relay dla tematu deterministycznie: `relays[ uint32_be(SHA-256(temat)[0..4]) mod N ]` (temat w UTF-8). Ten sam relay służy publikacji (`push.register` dostaje endpoint `<relay>/lep/pub/<temat>`) i odbiorowi (`<relay>/lep/sub/<temat>`); po rotacji tematu relay jest wyliczany od nowa. Serwer MUSI przyjmować ten sam temat pod dowolnym relayem z listy (identyfikuje subskrybenta po samym temacie) i zadeklarować `relay` = pierwszy element listy dla aplikacji sprzed shardingu. Brak listy = bez shardingu (pojedynczy `relay` albo host serwera). |
 | `fcm` | nie | Publiczna konfiguracja Firebase serwera: `projectId`, `appId`, `apiKey`, `senderId` — **wszystkie cztery** wymagane, inaczej blok pomijany. To opcja awaryjna (sekcja 12.6). Dla prywatnego serwera `.onion` aplikacja odrzuca ten blok w całości. |
 | `requiresNonPrivateTor` | nie | Tylko dla `.onion` z `fcm`: serwer deklaruje, że jego powiadomienia wymagają trybu „Nieprywatny Tor” (sekcja 15). |
 
@@ -449,8 +321,7 @@ Maksymalnie **30** platform.
 
 ### 6.5. WYMÓG: manifest nie zawiera treści — każdy wpis leży w osobnym pliku
 
-> [!IMPORTANT]
-> **Manifest MUSI być absolutnie minimalny:** niesie wyłącznie konfigurację serwera i listę plików w polu `content`. Cała treść (posty, memy, artykuły, pozycje obcych platform, reklamy, konkursy, twórcy) oraz lista usunięć leżą w plikach treści, najlepiej po jednym pliku na wpis (sekcja 9). Aplikacja z zasady ignoruje klucze treści umieszczone w `manifest.json`! Aplikacja **ignoruje** w manifeście klucze `creators`, `foreignItems`, `posts`, `ads`, `contests`, `articles`, `memes` i `deletions` — bez błędu, ale bez efektu. Manifest bez niepustego `content` oznacza serwer **bez treści**: aplikacja czyści wtedy zapisaną treść tego serwera (poza ulubionymi).
+**Manifest MUSI być absolutnie minimalny: niesie wyłącznie konfigurację serwera i listę plików. Cała treść (posty, memy, artykuły, pozycje obcych platform, reklamy, konkursy, twórcy) oraz lista usunięć leżą w plikach treści, najlepiej po jednym pliku na wpis (sekcja 9).** Aplikacja **ignoruje** w manifeście klucze `creators`, `foreignItems`, `posts`, `ads`, `contests`, `articles`, `memes` i `deletions` — bez błędu, ale bez efektu. Manifest bez niepustego `content` oznacza serwer **bez treści**: aplikacja czyści wtedy zapisaną treść tego serwera (poza ulubionymi).
 
 | W manifeście | Uwagi |
 |---|---|
@@ -468,221 +339,11 @@ Maksymalnie **30** platform.
 - Przy minimalnym manifeście większość odświeżeń kończy się krótkim `304`, a zmiana jednego wpisu to jedno małe pobranie (jeden plik z nową wersją). To szczególnie ważne w sieci Tor.
 - Mały manifest nigdy nie zbliży się do limitu 1 000 000 znaków (sekcja 5.2), niezależnie od liczby wpisów (do 10 000 plików).
 
-**Gdzie serwer trzyma treść** (plik na dysku, baza danych SQLite/PostgreSQL/…, pamięć) — to wyłącznie sprawa serwera: aplikacja widzi tylko odpowiedzi HTTP. Bazę danych można więc używać dowolnie (posty, metadane, a nawet same pliki obrazów i filmów jako BLOB), o ile serwer **udostępnia** je jako zwykłe adresy HTTP(S) na swoim hoście: `/manifest.json` buduje z bazy (konfiguracja + lista nazw plików i ich wersji, np. skrót wiersza), `/post/<id>.json` składa z wiersza bazy, a `/media/<nazwa>` oddaje bajty BLOB-a z poprawnym `Content-Type` i `Content-Length` (aplikacja pobiera multimedia w całości, bez `Range`, sekcja 10; duży film można oddawać strumieniowo, kawałkami z bazy). Aplikacja nie czyta żadnej bazy ani nie zna jej formatu; wymagania wobec plików (format, rozmiar, klatki, metadane) są takie same jak zawsze. Dobra praktyka: serwer może przechowywać dane w dowolnej bazie danych (SQLite, PostgreSQL) lub w plikach i składać odpowiedzi HTTP w locie — aplikacja widzi wyłącznie standardowe odpowiedzi JSON i pliki binarne.
+**Gdzie serwer trzyma treść** (plik na dysku, baza danych SQLite/PostgreSQL/…, pamięć) — to wyłącznie sprawa serwera: aplikacja widzi tylko odpowiedzi HTTP. Bazę danych można więc używać dowolnie (posty, metadane, a nawet same pliki obrazów i filmów jako BLOB), o ile serwer **udostępnia** je jako zwykłe adresy HTTP(S) na swoim hoście: `/manifest.json` buduje z bazy (konfiguracja + lista nazw plików i ich wersji, np. skrót wiersza), `/post/<id>.json` składa z wiersza bazy, a `/media/<nazwa>` oddaje bajty BLOB-a z poprawnym `Content-Type` i `Content-Length` (aplikacja pobiera multimedia w całości, bez `Range`, sekcja 10; duży film można oddawać strumieniowo, kawałkami z bazy). Aplikacja nie czyta żadnej bazy ani nie zna jej formatu; wymagania wobec plików (format, rozmiar, klatki, metadane) są takie same jak zawsze. Serwer referencyjny robi dokładnie tak: trzyma wszystko w jednej bazie SQLite (`data/serwer.db`: konfiguracja, wpisy, subskrybenci, multimedia jako BLOB, certyfikaty, klucz `.onion`), a pliki `post/<id>.json` i `/media/…` składa z bazy przy każdym żądaniu. Baza jest przy tym szyfrowana (AEAD): serwer sprawdza instrukcje CPU i od najlepszego do najgorszego wybiera szyfr przyspieszany sprzętowo — AES-256-GCM (AES-NI/ARM AES + PCLMULQDQ), potem AES-256-OCB, AES-256-CTR+HMAC-SHA-256, a bez sprzętowego AES ChaCha20-Poly1305; użytkownik może wybrać inny. To też wyłącznie sprawa serwera — aplikacja widzi zwykłe, jawne odpowiedzi HTTP.
 
 ## 7. Pozycje treści
 
-### 7.0. Definicje typów TypeScript dla plików treści
-
-```typescript
-/** Zawartość pojedynczego pliku treści: GET /post/<id>.json */
-export interface ContentFile {
-  /** Wpisy społeczności YouTube (max 200) */
-  posts?: PostItem[];
-
-  /** Pozycje z platform zewnętrznych: Mastodon, Twitter/X, Bluesky... (max 200) */
-  foreignItems?: ForeignPlatformItem[];
-
-  /** Artykuły prasowe, felietony i newslettery (max 200) */
-  articles?: ArticleItem[];
-
-  /** Memy graficzne i krótkie wideo (max 200) */
-  memes?: MemeItem[];
-
-  /** Ogłoszenia i autopromocje (max 200) */
-  ads?: AdItem[];
-
-  /** Konkursy i zbiórki (max 200) */
-  contests?: ContestItem[];
-
-  /** Dodatkowi twórcy YouTube powiązani z serwerem (max 200) */
-  creators?: CreatorItem[];
-
-  /** Adresy URL pozycji do trwałego usunięcia z lokalnej bazy aplikacji (max 200) */
-  deletions?: string[];
-}
-
-/** Wspólna baza dla wszystkich pozycji treści */
-export interface BaseItem {
-  /** Stały link HTTPS stanowiący unikalną tożsamość pozycji w bazie (max 4096 znaków) */
-  url?: string;
-
-  /** Obraz do widoku listy (.jxl, .avif, .webp - ten sam host, max 6 MB) */
-  imageUrl?: string;
-
-  /** Obraz do powiadomienia systemowego Android (.jpg, .png, .webp - ten sam host) */
-  notifyImageUrl?: string;
-
-  /** Jakość kompresji (1-100, zalecana przy formacie JXL) */
-  imageQuality?: number;
-
-  /** Czas publikacji (Unix epoch ms; wartości z przyszłości >5 min są ucinane do 'teraz') */
-  publishedAtMillis?: number;
-
-  /** Polityka powiadomień: 'significant' wywołuje budzik i powiadomienie na telefonie */
-  update?: "significant" | "minor";
-
-  /** Opcjonalny załącznik audio (kodek Opus w kontenerze Ogg/WebM, max 80 MiB) */
-  audio?: AudioAttachment;
-
-  /** Opcjonalny załącznik wideo (kontener MP4 faststart, max 30.0 fps, max 200 MiB) */
-  video?: VideoAttachment;
-}
-
-/** Wpis społeczności YouTube (wymaga zdolności youtube_community_posts) */
-export interface PostItem extends BaseItem {
-  /** WYMAGANE: Autor wpisu / nazwa kanału (max 200 znaków) */
-  author: string;
-
-  /** WYMAGANE: Tekst posta (max 5000 znaków) */
-  text: string;
-
-  /** Awatar autora (ten sam host lub zaufany host YouTube) */
-  authorImageUrl?: string;
-
-  /** Typ wpisu: 'post', 'stream', 'video' */
-  type?: string;
-}
-
-/** Pozycja z zewnętrznej platformy (wymaga zdolności foreign_platform_items) */
-export interface ForeignPlatformItem extends BaseItem {
-  /** WYMAGANE: Identyfikator platformy (np. 'mastodon', 'twitter', 'bluesky', max 64 znaki) */
-  platform: string;
-
-  /** Autor publikacji (max 200 znaków) */
-  author?: string;
-
-  /** Typ wpisu (np. 'post', 'thread', 'repost') */
-  type?: string;
-
-  /** Tytuł (max 300 znaków) - co najmniej jedno z {title, text, url} jest WYMAGANE */
-  title?: string;
-
-  /** Treść wpisu (max 5000 znaków) */
-  text?: string;
-}
-
-/** Artykuł prasowy lub newsletter (wymaga zdolności media_publications) */
-export interface ArticleItem extends BaseItem {
-  /** WYMAGANE: Tytuł publikacji (max 300 znaków) */
-  title: string;
-
-  /** WYMAGANE: Nazwa źródła / wydawcy / redakcji (max 200 znaków) */
-  source: string;
-
-  /** Typ publikacji: 'article' (wymaga 'url') lub 'newsletter' (wymaga 'text') */
-  kind?: "article" | "newsletter";
-
-  /** Autor tekstu (max 200 znaków) */
-  author?: string;
-
-  /** Treść artykułu lub wstęp (max 5000 znaków) */
-  text?: string;
-}
-
-/** Mem graficzny lub wideo (wymaga zdolności memes) */
-export interface MemeItem extends BaseItem {
-  /** Opcjonalny tytuł lub podpis mema (max 300 znaków) */
-  title?: string;
-
-  /** Źródło lub autor mema (max 200 znaków) */
-  source?: string;
-
-  /** Karuzela obrazów (max 20 zdjęć w jednym memie) */
-  images?: Array<{
-    imageUrl: string;
-    notifyImageUrl?: string;
-    imageQuality?: number;
-  }>;
-}
-
-/** Ogłoszenie lub autopromocja (wymaga zdolności ads) */
-export interface AdItem extends BaseItem {
-  /** WYMAGANE: Docelowy link HTTPS (max 4096 znaków) */
-  url: string;
-
-  /** Tytuł ogłoszenia (max 300 znaków) */
-  title?: string;
-
-  /** Treść ogłoszenia (max 5000 znaków) */
-  text?: string;
-
-  /** Czy ogłoszenie pochodzi od podmiotu trzeciego (domyślnie false) */
-  thirdParty?: boolean;
-}
-
-/** Konkurs lub zbiórka (wymaga zdolności contests) */
-export interface ContestItem extends BaseItem {
-  /** WYMAGANE: Docelowy link HTTPS do konkursu/zbiórki (max 4096 znaków) */
-  url: string;
-
-  /** Tytuł konkursu (max 300 znaków) */
-  title?: string;
-
-  /** Zasady lub opis konkursu (max 5000 znaków) */
-  text?: string;
-
-  /** Czy organizatorem jest podmiot trzeci (domyślnie false) */
-  thirdParty?: boolean;
-}
-
-/** Twórca YouTube zadeklarowany przez serwer (wymaga zdolności community_creators) */
-export interface CreatorItem {
-  /** WYMAGANE: Identyfikator twórcy lub kanału (max 200 znaków) */
-  id: string;
-
-  /** WYMAGANE: Wyświetlana nazwa twórcy (max 200 znaków) */
-  name: string;
-
-  /** Opcjonalny link HTTPS do kanału twórcy */
-  channelUrl?: string;
-}
-
-/** Załącznik dźwiękowy (audio) */
-export interface AudioAttachment {
-  /** WYMAGANE: URL pliku audio (ten sam host, kodek Opus w Ogg/WebM, max 80 MiB) */
-  url: string;
-
-  /** Czas trwania w milisekundach */
-  durationMs?: number;
-
-  /** Tytuł utworu / nagrania */
-  title?: string;
-}
-
-/** Załącznik wideo z wariantami kodeków */
-export interface VideoAttachment {
-  /** Główny wariant wideo: H.265 / HEVC (zalecany) */
-  hevc?: VideoVariant;
-
-  /** Alternatywny wariant wsteczny: H.264 / AVC */
-  avc?: VideoVariant;
-
-  /** Czas trwania w milisekundach */
-  durationMs?: number;
-
-  /** Tytuł nagrania wideo */
-  title?: string;
-}
-
-/** Wariant pliku wideo */
-export interface VideoVariant {
-  /** WYMAGANE: URL do pliku MP4 z atomem moov na początku (+faststart, max 200 MiB) */
-  url: string;
-
-  /** Szerokość klatki w pikselach */
-  width?: number;
-
-  /** Wysokość klatki w pikselach */
-  height?: number;
-
-  /** Liczba klatek na sekundę (max 30.0 fps; wartości wyższe są bezwzględnie odrzucane!) */
-  fps?: number;
-
-  /** Deklarowany rozmiar w bajtach (musi odpowiadać rzeczywistemu rozmiarowi pliku) */
-  bytes?: number;
-}
-```
+Każda lista (`posts`, `foreignItems`, `articles`, `memes`, `ads`, `contests`, `creators`) może mieć najwyżej **200** pozycji w jednym pliku treści; nadmiar jest odcinany. Pozycje, które nie spełniają reguł, są pomijane pojedynczo — reszta listy zostaje.
 
 ### 7.1. Pola wspólne
 
@@ -782,7 +443,7 @@ Co jest „platformą”, „autorem” i „odciskiem” w poszczególnych sekc
 **Wnioski praktyczne:**
 
 - **Zawsze podawaj stały `url`.** Pozycja z `url` zachowuje tożsamość mimo edycji tekstu. Pozycja bez `url` zmienia tożsamość, gdy zmieni się tytuł/tekst (stara pozostaje do usunięcia) — i **nie da się jej usunąć przez `deletions`**.
-- Dobra praktyka: jeśli treść nie posiada zewnętrznego odnośnika, nadaj pozycji unikalny, stały adres własnej podstrony `https://twojserwer.example/e/<id>`.
+- Serwer referencyjny, gdy operator nie poda linku, nadaje pozycji stały adres własnej strony `https://domena/e/<id>` — to dobry wzorzec.
 - Dwie różne pozycje nie mogą mieć tego samego klucza w jednym serwerze (druga nadpisze pierwszą).
 - Klucz jest liczony i przechowywany per serwer: ta sama treść z dwóch serwerów to dwie niezależne pozycje.
 
@@ -799,21 +460,17 @@ Co jest „platformą”, „autorem” i „odciskiem” w poszczególnych sekc
 | `minor`, `silent`, `drobna` | Drobna aktualizacja: pozycja się odświeża, powiadomienia nie ma. |
 | brak / inna wartość | Jak `minor` — bez powiadomienia. |
 
-ZALECANE: oznaczaj `significant` tylko w oknie **48 godzin** od publikacji lub edycji, a potem pole usuwać. Nowy subskrybent, który dopiero zaakceptował regulamin, dostałby inaczej zbiorcze powiadomienie o starych wpisach.
+ZALECANE (praktyka serwera referencyjnego): oznaczać `significant` tylko w oknie **48 godzin** od publikacji lub edycji, a potem pole usuwać. Nowy subskrybent, który dopiero zaakceptował regulamin, dostałby inaczej zbiorcze powiadomienie o starych wpisach.
 
 ### 8.4. `deletions`
 
 Lista adresów (`url`) pozycji do **całkowitego** skasowania — także z ulubionych. Maks. **200** wpisów. Aplikacja liczy z każdego adresu ten sam klucz kanoniczny (sekcja 8.1, część 1 — bez platformy, autora i tekstu), więc adres w `deletions` musi się kanonizować do klucza usuwanej pozycji (np. ten sam adres posta). Pozycji bez `url` usunąć nie można.
 
-**Usunięcia MUSZĄ być w pliku treści** (np. `post/usuniecia.json`, sekcja 6.5) — `deletions` wpisane w manifest jest ignorowane. Odpowiedź z adresu LAN (failover) i pliki pobrane przez LAN **nie stosują** `deletions`. ZALECANE: w pliku usunięć utrzymuj listę ostatnich ~200 skasowanych pozycji.
+**Usunięcia MUSZĄ być w pliku treści** (np. `post/usuniecia.json`, sekcja 6.5) — `deletions` wpisane w manifest jest ignorowane. Odpowiedź z adresu LAN (failover) i pliki pobrane przez LAN **nie stosują** `deletions`. ZALECANE: trzymać na liście ostatnie ok. 200 usunięć (serwer referencyjny tak robi).
 
 ## 9. Pliki treści
 
-> [!TIP]
-> **Wpisy nie muszą być fizycznymi plikami na dysku!**
-> Określenie „plik treści” to wyłącznie abstrakcja i konwencja protokołu HTTP. Z punktu widzenia telefonu aplikacja wykonuje zwykły `GET /post/<id>.json`. Twój backend może trzymać wszystkie wpisy, autorów, relacje i multimedia w dowolnej relacyjnej bazie danych SQL (PostgreSQL, MySQL, SQLite itp.) i generować dokument JSON w locie z pojedynczego wiersza bazy. Fizyczne pliki `.json` na dysku są tylko jedną z opcji (np. dla hostingu statycznego).
-
-To **jedyny sposób** podawania treści (sekcja 6.5): treść nie może leżeć w manifeście, więc serwer podaje w polu `content` **listę nazw plików** — po jednym na wpis albo w pakietach, w zależności od preferencji operatora. Manifest zostaje mały i rzadko się zmienia w szczegółach; automatyzacja serwera tylko dopisuje nazwę nowego pliku. Model skaluje się do tysięcy wpisów (limit **10 000** nazw).
+To **jedyny sposób** podawania treści (sekcja 6.5): treść nie może leżeć w manifeście, więc serwer podaje w polu `content` **listę nazw plików** — po jednym na wpis albo po kilkaset w pliku, jak komu wygodnie. Manifest zostaje mały i rzadko się zmienia w szczegółach; automatyzacja serwera tylko dopisuje nazwę nowego pliku. Model skaluje się do tysięcy wpisów (limit **10 000** nazw).
 
 ### 9.1. Format
 
@@ -849,7 +506,7 @@ Obsługiwane klucze: `creators`, `foreignItems`, `posts`, `articles`, `memes`, `
 
 ### 9.4. Co z tego wynika dla serwera
 
-- Jeden wpis = jeden plik `post/<id>.json`, **o stałej nazwie przez całe życie wpisu**. Edycja wpisu = podniesienie jego wersji w `contentVersions` (np. licznik rewizji wpisu lub hash treści).
+- Jeden wpis = jeden plik `post/<id>.json`, **o stałej nazwie przez całe życie wpisu**. Edycja wpisu = podniesienie jego wersji w `contentVersions` (serwer referencyjny: licznik rewizji wpisu).
 - Plik **MUSI** odpowiadać bezpośrednio (bez przekierowań) i ze statusem `200` — `404` zliczy się jako porażka trwała.
 - Wpis niewidoczny (np. zaplanowany na przyszłość) nie powinien być na liście `content`.
 - ZALECANE: `Cache-Control: no-cache` dla plików treści — `significant` wygasa po 48 h, więc nie chcemy starej kopii w pośrednich cache.
@@ -969,7 +626,7 @@ Push to **budzik**, nie treść. Aplikacja po obudzeniu sama dociąga manifest. 
 
 ### 12.1. Model prywatności (po co taka złożoność)
 
-- **Adres dostarczenia jest ulotny:** po budziku aplikacja zmienia adres (nowy temat LEP albo nowy endpoint) i klucz E2E, więc stara i nowa rejestracja nie mają wspólnego identyfikatora. Dla serwerów **`.onion`** (i gdy użytkownik włączył „Rejestruj push przez Tor”) dzieje się to po KAŻDYM budziku; dla serwerów w zwykłym internecie **najwyżej raz na 6 godzin** na serwer — operator i tak łączy rejestracje po adresie IP, a rotacja kosztuje energię i ruch.
+- **Adres dostarczenia jest ulotny:** po budziku aplikacja zmienia adres (nowy temat LEP albo nowy endpoint) i klucz E2E, więc stara i nowa rejestracja nie mają wspólnego identyfikatora. Gdy aplikacja łączy się z serwerem przez Tor — zawsze dla **`.onion`**, a od 1.10-beta domyślnie także dla serwerów w zwykłym internecie (opcja „Serwery społeczności przez Tor”) — dzieje się to po KAŻDYM budziku. Gdy użytkownik tę opcję wyłączy, dla serwerów w zwykłym internecie **najwyżej raz na 6 godzin** na serwer — operator i tak łączy wtedy rejestracje po adresie IP, a rotacja kosztuje energię i ruch.
 - **E2E:** klucz publiczny P-256 aplikacji (per serwer) trafia do serwera przy rejestracji; ładunek jest szyfrowany tak, że odczyta go tylko ta instalacja.
 - Serwer **nie zna tożsamości** — tylko nieprzezroczysty adres i klucz. ZALECANE: nie loguj ich razem z adresem IP.
 
@@ -991,8 +648,8 @@ User-Agent: lewicowYT
 
 Każde pole jest wysyłane tylko, gdy aplikacja je ma. Odpowiedź:
 
-- **`2xx`** — rejestracja przyjęta (treść odpowiedzi jest ignorowana; zalecana odpowiedź to `{"ok":true}`).
-- **Cokolwiek innego** — aplikacja uznaje rejestrację za nieudaną i ponowi ją (kolejka pracy, do 5 prób po rotacji). `400` dla złego adresu/klucza, `429` przy limicie, `507` przy wyczerpaniu pojemności serwera.
+- **`2xx`** — rejestracja przyjęta (treść odpowiedzi jest ignorowana; serwer referencyjny odsyła `{"ok":true}`).
+- **Cokolwiek innego** — aplikacja uznaje rejestrację za nieudaną i ponowi ją (kolejka pracy, do 5 prób po rotacji). `400` dla złego adresu/klucza, `429` przy limicie, `507` przy pełnym serwerze — tak odpowiada serwer referencyjny.
 
 **Idempotencja.** Aplikacja rejestruje się przy dodaniu serwera, przy każdej synchronizacji i po każdym budziku. Serwer **MUSI** być na to gotowy: ponowna rejestracja tego samego adresu to nie błąd i nie nowy subskrybent. ZALECANE: zapisywać stan tylko przy faktycznej zmianie.
 
@@ -1015,11 +672,11 @@ Aplikacja wysyła wyrejestrowanie **z losowym opóźnieniem 1 s – 5 min** (roz
 
 ### 12.4. Dostarczanie przez LEP — wbudowany dystrybutor UnifiedPush
 
-LEP (lewicowYT Embedded Push) to prosty protokół „publikuj / długo odpytuj”, wbudowany w aplikację. Nie wymaga osobnej aplikacji dystrybutora ani Google. Serwer **hostuje** protokół LEP bezpośrednio we własnym procesie (bardzo prosty mechanizm kolejki) albo wskazuje zewnętrzny **relay** w `push.relay`.
+LEP (lewicowYT Embedded Push) to prosty protokół „publikuj / długo odpytuj”, wbudowany w aplikację. Nie wymaga osobnej aplikacji dystrybutora ani Google. Serwer **hostuje** LEP sam (serwer referencyjny: `lep.js`, ~150 linii) albo wskazuje zewnętrzny **relay** w `push.relay`.
 
 **Adres, który aplikacja rejestruje:** `<baza>/lep/pub/<temat>`, gdzie:
 
-- `<temat>` to losowy nieprzezroczysty napis — aplikacja generuje **32 znaki szesnastkowe** (16 losowych bajtów); serwer powinien akceptować identyfikatory z zakresu `[A-Za-z0-9_-]{16,128}`;
+- `<temat>` to losowy nieprzezroczysty napis — aplikacja generuje **32 znaki szesnastkowe** (16 losowych bajtów); serwer referencyjny akceptuje `[A-Za-z0-9_-]{16,128}`;
 - `<baza>` to `push.relay` (bez końcowego `/`), a gdy go brak — **origin adresu `push.register`** w postaci `schemat://host:port` z **jawnym portem** (np. `https://serwer.example:2137`).
 
 **Publikacja (robi ją serwer, gdy ma budzik):**
@@ -1045,9 +702,9 @@ Odpowiedź `200`, `application/json`:
 { "msgs": [ { "seq": 1794166429540, "data": "eyJ2IjoxLCJlcGsi…" } ], "cursor": 1794166429540 }
 ```
 
-Reguły kontraktu i obsługi kolejki LEP:
+Reguły (z kodu aplikacji i serwera referencyjnego):
 
-- **`after`** — kursor, który aplikacja zapamiętała (0 na początku). Serwer zwraca wiadomości o `seq` **większym** niż `after`. **`seq` musi rosnąć ściśle** w obrębie tematu (np. `max(poprzedni + 1, Date.now())` — co zapewnia monotoniczność także po restarcie procesu).
+- **`after`** — kursor, który aplikacja zapamiętała (0 na początku). Serwer zwraca wiadomości o `seq` **większym** niż `after`. **`seq` musi rosnąć ściśle** w obrębie tematu (serwer referencyjny: `max(poprzedni + 1, Date.now())` — monotoniczny także po restarcie).
 - **`cursor`** — `seq` ostatniej zwróconej wiadomości (albo `after`, gdy brak nowych). Aplikacja zapisuje go **dopiero po trwałym zapisaniu budzików**, więc po awarii serwer odda je ponownie — duplikaty są bezpieczne (aplikacja ma skrzynkę z deduplikacją i ochronę przed powtórką).
 - **Kursor wyprzedzający kolejkę.** Jeśli `after` jest większe niż `seq` ostatniej wiadomości, którą serwer ma w kolejce (typowo po restarcie serwera, który trzymał kolejkę w pamięci), **traktuj je jak `0`** i oddaj wszystko, co masz — inaczej budziki zginą po cichu, bo aplikacja pamięta kursor sprzed restartu. Dlatego `seq` oparty o czas (`max(poprzedni + 1, teraz_ms)`) jest bezpieczniejszy niż licznik zaczynający od 1 po każdym restarcie.
 - Pole **`data`** to dokładnie ciało z publikacji; puste `data` aplikacja pomija.
@@ -1059,9 +716,9 @@ Reguły kontraktu i obsługi kolejki LEP:
 
 **Dwa tryby odbioru w aplikacji, a skutki dla serwera.** Wbudowany dystrybutor ma ustawienie **natychmiastowe** (usługa pierwszoplanowa trzyma długie odpytywanie) i **oszczędne** (zadanie co ok. 15 minut). W trybie natychmiastowym działa dodatkowo **siatka bezpieczeństwa**: zadanie co ok. 15 minut próbuje podnieść usługę (po restarcie telefonu, aktualizacji aplikacji, zatrzymaniu usługi przez system), a gdy się nie da — samo pyta `GET /lep/sub/<temat>?after=<kursor>&wait=0`. Dlatego serwer (albo relay) **MUSI znosić równoległe odczyty tego samego tematu** (długie odpytywanie i `wait=0`) i **nie wolno mu kasować wiadomości przy odczycie** — wiadomości znikają wyłącznie według limitu kolejki i wieku, nie „po dostarczeniu”. Dla tematów na serwerach `.onion` zadanie oszczędne najpierw czeka na zestawienie obwodu Tor (do ok. 60 s).
 
-**Zalecane parametry produkcyjne implementacji LEP:**
+**Zalecenia dla implementacji LEP (praktyka serwera referencyjnego):**
 
-| Parametr | Zalecana wartość |
+| Parametr | Wartość referencyjna |
 |---|---|
 | Czas trzymania długiego odpytywania | 50 s |
 | Kolejka na temat | 50 wiadomości (starsze wypadają) |
@@ -1079,7 +736,7 @@ Aplikacja akceptuje budzik do 64 KiB (`65 536` znaków); większy jest po cichu 
 
 ### 12.5. Dostarczanie przez zewnętrznego dystrybutora UnifiedPush (np. ntfy)
 
-Użytkownik może zamiast wbudowanego dystrybutora wybrać zewnętrzny (ntfy, Gotify-UP…). Wtedy `endpoint` w rejestracji to adres, który dał mu ten dystrybutor (np. `https://ntfy.sh/up…`), a serwer dostarcza budzik **POST-em na ten adres**:
+Użytkownik może zamiast wbudowanego dystrybutora wybrać zewnętrzny (ntfy, Gotify-UP…) — od 1.10-beta **tylko w trybie „Nieprywatny Tor”**, domyślnie wyłączonym, bo zewnętrzny dystrybutor łączy się ze swoim serwerem z prawdziwego adresu IP. Wtedy `endpoint` w rejestracji to adres, który dał mu ten dystrybutor (np. `https://ntfy.sh/up…`), a serwer dostarcza budzik **POST-em na ten adres**:
 
 ```http
 POST <endpoint>
@@ -1088,34 +745,33 @@ Content-Type: text/plain
 <blob Base64 albo {"t":"1"}>
 ```
 
-Zalecenie: utrzymuj blob ≤ **4000** znaków (limit typowych dystrybutorów — gdy miniatura się nie mieści, wyślij budzik bez niej), limit czasu 10 s, brak podążania za przekierowaniami, `404`/`410` = adres martwy (usuń subskrybenta), inne błędy = spróbuj później. Aplikacja widzi budzik jako bajty, czyta je jako tekst.
+Zalecenia (serwer referencyjny): blob ≤ **4000** znaków (limit typowych dystrybutorów — gdy miniatura się nie mieści, wyślij budzik bez niej), limit czasu 10 s, brak podążania za przekierowaniami, `404`/`410` = adres martwy (usuń subskrybenta), inne błędy = spróbuj później. Aplikacja widzi budzik jako bajty, czyta je jako tekst.
 
-> [!CAUTION]
-> **Zabezpieczenie przed SSRF:** Adres `endpoint` w rejestracji push pochodzi od anonimowego klienta! Serwer wysyłający na niego POST-y **MUSI** bezwzględnie walidować adres przy każdym połączeniu:
+**Bezpieczeństwo — to jest miejsce na SSRF.** Adres `endpoint` pochodzi od anonimowego klienta, więc serwer, który wysyła na niego POST-y, **MUSI** go walidować:
 
 - tylko **`https`, port 443**, bez loginu i hasła w adresie;
 - odrzuć `localhost`, `*.localhost`, `*.local`, `*.onion`, `*.internal`, `*.lan`, `*.home.arpa`, nazwy bez kropki i **adresy IP z sieci prywatnych** (10/8, 127/8, 169.254/16, 172.16/12, 192.168/16, 100.64/10, 0/8, 192.0.0/24, 198.18/15, 224+, a w IPv6: `::1`, `fc00::/7`, `fe80::/10`, `ff00::/8`, `64:ff9b::/96`, `2002::/16`, `100::/64` i IPv4 zagnieżdżone w `::ffff:`);
-- **sprawdzaj adres przy KAŻDYM połączeniu**, nie tylko przy rejestracji (ochrona przed DNS rebinding — sprawdzaj rozwiązany adres IP przed wykonaniem połączenia);
-- ogranicz liczbę adresów na jeden host zewnętrznego dystrybutora (np. do 5000) i tempo rejestracji (np. 20/s, wybuch 200), żeby anonim nie zrobił z serwera wzmacniacza.
+- **sprawdzaj adres przy KAŻDYM połączeniu**, nie tylko przy rejestracji (ochrona przed DNS rebinding — serwer referencyjny podstawia własny `lookup`, który odrzuca adresy prywatne);
+- ogranicz liczbę adresów na jeden host zewnętrznego dystrybutora (referencyjnie 5000) i tempo rejestracji (referencyjnie 20/s, wybuch 200), żeby anonim nie zrobił z serwera wzmacniacza.
 
 Adres LEP (`…/lep/pub/<temat>`) jest wyjątkiem: dla niego **nigdy nie wykonujesz żądania** — wrzucasz budzik do własnej kolejki. Host w takim adresie bywa dowolny (apka znała serwer pod `.onion`, domeną, adresem LAN albo `10.0.2.2` z emulatora).
 
 ### 12.6. FCM — tryb awaryjny, domyślnie wyłączony
 
-FCM jest **opcją awaryjną**, wyłączoną domyślnie (użytkownik musi ją świadomie włączyć). Wbudowany tryb UnifiedPush jest głównym torem. Serwer może deklarować `push.fcm` (publiczna konfiguracja własnego projektu Firebase), a wtedy aplikacja:
+FCM jest **opcją awaryjną**, wyłączoną domyślnie (użytkownik musi ją świadomie włączyć). Od 1.10-beta da się ją włączyć **tylko w trybie „Nieprywatny Tor”** (domyślnie wyłączonym). Wbudowany tryb UnifiedPush jest głównym torem. Serwer może deklarować `push.fcm` (publiczna konfiguracja własnego projektu Firebase), a wtedy aplikacja:
 
 - bierze token w **projekcie serwera** (osobna instancja Firebase na serwer, wspólny token na projekt) i wysyła go w `token1` (+ `pubkey`);
 - odbiera wiadomość **danych** (data message) z kluczem **`e`** (zaszyfrowany blob E2E) **albo** kluczem **`t`** (jawny budzik; dowolna wartość, w tym `"decoy"`). Wiadomość bez żadnego z tych kluczy jest ignorowana;
 - tego, który serwer nadał, rozpoznaje po deszyfrowaniu E2E; dla jawnego budzika po projekcie FCM (gdy jednoznaczny).
 
-Serwery `.onion` używają FCM tylko w trybie „Nieprywatny Tor” (sekcja 15). Prywatny serwer społeczności z zasady nie musi korzystać z FCM i może bezpiecznie ignorować pole `token1` (podstawowym kanałem jest LEP/UnifiedPush).
+Serwery `.onion` używają FCM tylko w trybie „Nieprywatny Tor” (sekcja 15). Prywatny serwer — referencyjny ani domyślny — **nie używa FCM** i ignoruje `token1`.
 
 ### 12.7. Co robi aplikacja po otrzymaniu budzika
 
 To kolejność zdarzeń, które serwer **zobaczy** (ważna dla projektowania limitów i rotacji):
 
 1. **Deszyfracja i identyfikacja nadawcy.** Aplikacja próbuje odszyfrować blob kluczem każdego subskrybowanego serwera; ten, któremu się uda, jest nadawcą. Blob, którego żaden klucz nie odszyfruje, nie daje ładunku (miniatury ani filmu) — ale jeśli nadawcę da się ustalić po **kanale**, którym budzik przyszedł (temat LEP, instancja zewnętrznego dystrybutora, projekt FCM), aplikacja i tak odświeży tego nadawcę. To samo dotyczy jawnego budzika bez E2E: nadawcę ustala wyłącznie kanał. Gdy nadawcy nie da się ustalić w żaden sposób, aplikacja nie odświeża żadnego serwera.
-2. **Ochrona przed powtórką:** identyczny blob E2E od tego samego nadawcy w ciągu **20 minut** jest odrzucany. Dlatego każdy budzik **musi** mieć świeży klucz efemeryczny i `iv` (sekcja 13).
+2. **Ochrona przed powtórką:** identyczny blob E2E od tego samego nadawcy w ciągu **3 godzin 10 minut** jest odrzucany (tyle, ile budzik jest ważny według pola `ts`, plus zapas; aplikacja pamięta najwyżej 2000 ostatnich skrótów — przy zalewie budzików ustępują najstarsze). Dlatego każdy budzik **musi** mieć świeży klucz efemeryczny i `iv` (sekcja 13).
 3. **Film serwera głównego** (sekcja 14) — powiadomienie od razu, bez sieci.
 4. **Losowe opóźnienie 0,5–5 s**, po czym **jedno** pobranie manifestu **tylko u nadawcy** (warunkowe, jak zwykle) — nie u innych serwerów (anty-korelacja). Po tym aplikacja zapisuje treść i ocenia powiadomienia (sekcja 11).
 5. **Rotacja tożsamości nadawcy, po losowym opóźnieniu 1–15 s:** nowy temat LEP (albo nowy endpoint), **nowy klucz E2E**, `POST /push/register` z nowymi wartościami; później (1 s – 5 min) `POST /push/unregister` starego adresu. Rotowany jest **tylko nadawca**, nie wszystkie serwery; seria budzików tego samego nadawcy w krótkim czasie daje **jedną** rotację (budziki wysłane na stary klucz i stary temat nadal da się odebrać — stary klucz żyje jeszcze 15 minut), a gdy nadawcy nie ustalono, rotacji nie ma.
@@ -1133,35 +789,13 @@ Operator może prowadzić kilka serwerów. W trybach UnifiedPush (wbudowany LEP 
 
 ## 13. Szyfrowanie E2E budzika
 
-### 13.0. Definicje typów TypeScript dla ładunku budzika E2E
-
-```typescript
-/** Odszyfrowany ładunek budzika E2E (JSON wysyłany do telefonu) */
-export interface PushWakePayload {
-  t?: "significant" | "decoy";      // Informacyjnie ('significant' = treść, 'decoy' = szum)
-  at?: number;                      // Timestamp zdarzenia (Unix ms)
-  ts?: number;                      // Timestamp nadania budzika (odrzucany jeśli > 3h)
-  img?: string;                     // Miniatura Base64 (max 12 000 znaków, ~9 KB)
-  video?: PrimaryVideoNotification; // Tylko dla serwera głównego
-}
-
-export interface PrimaryVideoNotification {
-  c: string;                        // WYMAGANE: ID kanału YouTube (np. 'UCmboZKq8UHo3i5HZGtLx_eQ')
-  v: string;                        // WYMAGANE: ID filmu YouTube (11 znaków)
-  t?: string;                       // Tytuł filmu (zawsze podawaj, by uniknąć zapytania do RSS!)
-  p?: number;                       // Czas publikacji filmu (Unix ms)
-  k?: "video" | "short" | "live" | "upcoming" | "stream_archive"; // Rodzaj filmu
-}
-```
-
-
-Schemat: **ECIES na krzywej P-256 (secp256r1 / prime256v1)** z AES-256-GCM i HKDF-SHA256. Standard ten jest wbudowany w aplikację (`CommunityE2E.kt`) i w pełni obsługiwany przez biblioteki kryptograficzne dowolnego języka.
+Schemat: **ECIES na krzywej P-256 (secp256r1 / prime256v1)** z AES-256-GCM i HKDF-SHA256. Odtwarza go dosłownie kod aplikacji (`CommunityE2E.kt`) i serwera referencyjnego (`e2e.js`).
 
 ### 13.1. Algorytm szyfrowania (po stronie serwera)
 
 Dane wejściowe: `pubkey` aplikacji (65 bajtów, `0x04 ‖ X ‖ Y`) i tekst jawny (UTF-8 JSON, sekcja 13.3).
 
-1. **Walidacja klucza publicznego** (przy rejestracji!): długość **dokładnie 65** bajtów, pierwszy bajt `0x04`, punkt **leży na krzywej P-256**. Punkt spoza krzywej **musi** być odrzucony (`400`) już przy rejestracji — inaczej jeden zły subskrybent zatrułby wysyłkę do wszystkich (błędny klucz nie może przerywać pętli wysyłki do pozostałych odbiorców).
+1. **Walidacja klucza publicznego** (przy rejestracji!): długość **dokładnie 65** bajtów, pierwszy bajt `0x04`, punkt **leży na krzywej P-256**. Punkt spoza krzywej **musi** być odrzucony (`400`) już przy rejestracji — inaczej jeden zły subskrybent zatrułby wysyłkę do wszystkich (serwer referencyjny: próbny ECDH rzuca wyjątek).
 2. Wygeneruj **świeżą** parę efemeryczną P-256 `(eph_priv, eph_pub)` — **osobną dla każdego budzika i każdego odbiorcy**.
 3. `shared = ECDH(eph_priv, pubkey)` — **32 bajty, współrzędna X** punktu wspólnego (nieprzetworzona, bez haszowania).
 4. `key = HKDF-SHA256(ikm = shared, salt = pusta (= 32 bajty zer), info = "lewicowyt/push/e2e/v1" (UTF-8, 21 bajtów), długość = 32)` — RFC 5869; dla 32 bajtów wyjścia to jeden blok.
@@ -1187,23 +821,23 @@ Tekst jawny to obiekt JSON. Aplikacja czyta z niego **tylko trzy pola** (`ts`, `
 | `img` | tekst Base64 | **Miniatura do powiadomienia**, dostarczona wprost w budziku (sekcja 11). Dowolny format, który zdekoduje Android/aplikacja (JPEG, PNG, WebP, AVIF, JXL). **Maks. 12 000 znaków Base64** (~9 KB obrazu); dłuższa jest ignorowana. Realnie liczy się też limit całego budzika w kanale (16 KiB LEP, ~4 KB zewnętrzny). |
 | `video` | obiekt | Film serwera głównego (sekcja 14). |
 
-Dobra praktyka: dołączaj `img` tylko wtedy, gdy **surowy plik ≤ 6000 bajtów** (po Base64 + E2E + Base64 mieści się w 16 KiB) i tylko dla miniatury JPG/PNG/WebP najnowszej istotnej pozycji; gdy zaszyfrowany blob przekracza limit kanału, wysyła budzik **bez** `img`.
+Wymiary: serwer referencyjny dołącza `img` tylko, gdy **surowy plik ≤ 6000 bajtów** (po Base64 + E2E + Base64 mieści się w 16 KiB) i tylko dla miniatury JPG/PNG/WebP najnowszej istotnej pozycji; gdy zaszyfrowany blob przekracza limit kanału, wysyła budzik **bez** `img`.
 
 ### 13.4. Budzik bez E2E i szum
 
 - **Bez `pubkey`:** serwer wysyła **jawny** mały sygnał `{"t":"1"}` (bez miniatury — byłaby jawna). Aplikacja traktuje go jako budzik i odświeża serwer, jeśli nadawca da się ustalić po kanale (temat LEP). Jawny budzik jest z natury identyczny dla każdego odbiorcy, więc aplikacja **nie stosuje** wobec niego ochrony przed powtórką.
-- **Szum („decoy”):** budzik bez nowej treści, który rozmywa wzorzec czasowy („kiedy ktoś dostaje budziki”). Zaszyfrowany `{"t":"decoy","at":…}` aplikacja traktuje jak każdy inny budzik (odświeża nadawcę, rotuje tożsamość), więc dla obserwatora sieci jest nieodróżnialny. **Szum ma sens tylko zaszyfrowany** — jawny szum nic nie ukrywa, dlatego należy generować wyłącznie szum zaszyfrowany.
+- **Szum („decoy”):** budzik bez nowej treści, który rozmywa wzorzec czasowy („kiedy ktoś dostaje budziki”). Zaszyfrowany `{"t":"decoy","at":…}` aplikacja traktuje jak każdy inny budzik (odświeża nadawcę, rotuje tożsamość), więc dla obserwatora sieci jest nieodróżnialny. **Szum ma sens tylko zaszyfrowany** — jawny szum nic nie ukrywa, więc serwer referencyjny go w ogóle nie wysyła (`return "sent"` bez budzenia telefonu).
 - **ZALECANE przy wysyłaniu szumu** (praktyka, nie wymóg aplikacji — regularny szum sam staje się wzorcem): losowy czas z rozkładu (np. wykładniczego) zamiast harmonogramu „co 30 min”; pory dnia i liczba na dobę podobne do ruchu prawdziwego (gęściej wieczorem, rzadziej w nocy); część szumu tuż obok prawdziwego budzika; losowa liczba na dobę z **dziennym limitem na adres** (szum kosztuje baterię i transfer — kilka do kilkunastu na dobę, nie setki); losowanie niezależnie dla każdego adresu, nigdy wszystkim naraz; bez `img`, `video` ani niczego, co miałoby coś pokazać. W połączeniu z rotacją adresu, E2E i `.onion` obserwator widzi jednocześnie mylący czas, nieczytelną treść i zmienne adresy.
-- Dobra praktyka generowania szumu (opcjonalnie): szum wg rozkładu Poissona o zadanej intensywności, godziny ważone jak zwykły ruch, dzienny limit na adres oraz opcjonalne wysyłanie pustego budzika tuż obok zdarzenia rzeczywistego.
+- Serwer referencyjny (opcjonalnie, gdy operator ustawi `decoyPerDay` > 0): szum wg rozkładu Poissona wokół zadanej liczby na dobę, godziny ważone jak zwykły ruch, dzienny limit na adres `ceil(1,5 × decoyPerDay)`, plus ok. 30% adresów dostaje pusty budzik w oknie prawdziwego.
 
 ### 13.5. Dobre praktyki wysyłki
 
 - **Każdemu subskrybentowi osobny blob** (osobna para efemeryczna i `iv`) — i tak jest to wymóg, bo klucz publiczny jest per subskrybent.
-- **Rozmycie w czasie** (opcjonalne): każdy adres dostaje budzik w swoim losowym momencie z okna 0…N s zamiast wspólnej sekundy dla wszystkich (np. losowy jitter w oknie 0..N sekund).
-- **Ograniczona równoległość** wysyłki (np. 32-64 naraz) — otwarcie dziesiątek tysięcy równoległych gniazd mogłoby doprowadzić do wyczerpania zasobów serwera.
+- **Rozmycie w czasie** (opcjonalne): każdy adres dostaje budzik w swoim losowym momencie z okna 0…N s zamiast wspólnej sekundy dla wszystkich (serwer referencyjny: parametr `jitterSec`).
+- **Ograniczona równoległość** wysyłki (serwer referencyjny: 32 naraz) — 50 tysięcy gniazd naraz zabiłoby serwer.
 - **Sprzątanie:** subskrybent z błędem `404`/`410` (zewnętrzny dystrybutor), ze złym kluczem albo z adresem zablokowanym przez SSRF jest usuwany. Subskrybent LEP **zawsze** „przyjmuje” budzik (lokalna kolejka), więc nigdy nie wypada po błędzie — wygaszaj tych, których temat nie był odpytywany od tygodnia (apka odinstalowana/wyczyszczona).
-- **Budzik po zapisie, nie przed.** Gdy panel/automatyzacja zapisuje wpis, a obrazy wgrywa dopiero potem, wyślij budzik **po** komplecie (inaczej aplikacja pobierze manifest bez obrazów, a budzik wyjdzie bez miniatury). Dobra praktyka: odrocz wysłanie budzika do momentu, aż wszystkie multimedia wpisu zostaną w pełni zapisane.
-- **Odpluskwienie (debounce):** wiele zmian w krótkim czasie warto zebrać w jeden budzik (np. 1-2 s).
+- **Budzik po zapisie, nie przed.** Gdy panel/automatyzacja zapisuje wpis, a obrazy wgrywa dopiero potem, wyślij budzik **po** komplecie (inaczej aplikacja pobierze manifest bez obrazów, a budzik wyjdzie bez miniatury). Serwer referencyjny ma w tym celu odroczenie „aż wpis będzie gotowy”, z limitem 10 minut.
+- **Odpluskwienie (debounce):** wiele zmian w krótkim czasie warto zebrać w jeden budzik (serwer referencyjny: 1 s).
 
 ## 14. Serwer główny: filmy z YouTube
 
@@ -1211,7 +845,7 @@ Wbudowany serwer domyślny aplikacji wysyła powiadomienia o nowych filmach wybr
 
 ### 14.1. Warunki
 
-1. Manifest deklaruje `"canBePrimary": true`. Serwer tylko z sekcją społeczności zostawia `false` (serwery publikujące wyłącznie treści społeczności ustawiają `false`).
+1. Manifest deklaruje `"canBePrimary": true`. Serwer tylko z sekcją społeczności zostawia `false` (serwer referencyjny: zawsze `false`, bo nie ma filmów).
 2. Użytkownik **sam** wskazuje go jako główny w ustawieniach (na serwer główny można wybrać tylko serwer włączony i deklarujący `canBePrimary`). Wszystkie zdarzenia z serwera domyślnego są wtedy ignorowane, żeby nie dublować powiadomień; powiadomienia o filmach idą wyłącznie z serwera głównego.
 3. Serwer inny niż główny **nie może** wstrzykiwać podstawowych powiadomień: pole `video` w jego budziku jest ignorowane.
 4. Gdy nie ma aktywnego serwera głównego (użytkownik go nie wybrał, kliknął „Przywróć domyślny (oficjalny)”, albo wybrany serwer został wyłączony, usunięty lub jego regulamin odrzucono), filmy dostarcza wbudowany serwer domyślny. Aplikacja ignoruje zdarzenia serwera domyślnego tylko wtedy, gdy wskazany serwer główny jest realnie aktywny (istnieje, jest włączony i ma zgodę na aktualny regulamin) — dzięki temu po utracie serwera głównego powiadomienia o filmach nie przepadają.
@@ -1285,10 +919,10 @@ To użytkownik wybiera, o których twórcach chce powiadomienia (ustawienia apli
 ### 15.1. Serwer `.onion`
 
 - Adres: `http://<adres>.onion:2137/manifest.json` (port wirtualny usługi onion = 2137). `transport`: `onion` (albo `tor`).
-- **Cały ruch idzie przez wbudowany Tor aplikacji** (lokalny SOCKS na porcie 9250; zewnętrzny Orbot nie jest potrzebny) — manifest, pliki treści, obrazy, multimedia, rejestracja push, LEP. Gdy Tor jest niegotowy, aplikacja **nie łączy się** (brak bezpośredniego połączenia poza siecią Tor). Pierwsze połączenie potrafi trwać ok. minuty (obwód + deskryptor usługi ukrytej + rendezvous) — stąd dłuższe limity czasu (sekcja 5.3).
+- **Cały ruch idzie przez wbudowany Tor aplikacji** (lokalny SOCKS na porcie 9250; zewnętrzny Orbot nie jest potrzebny) — manifest, pliki treści, obrazy, multimedia, rejestracja push, LEP. Gdy Tor jest niegotowy, aplikacja **nie łączy się** (nie ma wyjścia „na ślepo” po clearnecie). Pierwsze połączenie potrafi trwać ok. minuty (obwód + deskryptor usługi ukrytej + rendezvous) — stąd dłuższe limity czasu (sekcja 5.3).
 - **Wszystkie adresy w manifeście** (obrazy, push, relay, pliki treści) **muszą** mieć ten sam host `.onion`. `relay` — ten sam host co serwer. `altEndpoints` — pomijane.
 - **FCM:** prywatny serwer `.onion` nigdy nie dostaje konfiguracji FCM — jeśli manifest ją zawiera, aplikacja ją odrzuca. Wyjątek: serwer, który deklaruje `requiresNonPrivateTor: true` razem z `fcm`, **i** użytkownik, który włączył tryb „Nieprywatny Tor” (Tor służy wtedy tylko do ominięcia CGNAT, a Google i tak zobaczy subskrybenta). Operator **musi** to wprost napisać w regulaminie. Bez trybu „Nieprywatny Tor” aplikacja nie zarejestruje FCM i powiadomień takiego serwera nie da się włączyć.
-- Zasada izolacji Tor: manifest serwera `.onion` nie może zawierać linków ani zasobów odwołujących się do jawnej domeny clearnetowej serwera (ujawniałoby to tożsamość operatora usłudze Tor).
+- Wygodnie: serwer referencyjny sam stawia usługę ukrytą (wbudowany Tor) i podaje adres `.onion`; permalinki `/e/<id>` z domeny nie trafiają do manifestu onion (nic by nie dawały i ujawniałyby domenę).
 
 ### 15.2. Serwer w sieci lokalnej (testy, domowy)
 
@@ -1298,22 +932,23 @@ To użytkownik wybiera, o których twórcach chce powiadomienia (ustawienia apli
 
 ## 16. Zalecenia dla operatora
 
-Rzeczy nieobowiązkowe dla aplikacji, ale potrzebne w produkcji. Wskazówki inżynieryjne dla autorów nowych serwerów produkcyjnych.
+Rzeczy nieobowiązkowe dla aplikacji, ale potrzebne w produkcji. Opisują praktykę serwera referencyjnego.
 
 **Rejestracja push**
 
-- Ogranicz rozmiar żądania rejestracji (np. 8 KB) i tempo (kubełek żetonów: 20/s, wybuch 200; po przekroczeniu `429` z `Retry-After`).
-- Ogranicz łączną liczbę subskrybentów (np. 50 000 → `507`).
+- Ogranicz rozmiar żądania rejestracji (referencyjnie 8 KB) i tempo (kubełek żetonów: 20/s, wybuch 200; po przekroczeniu `429` z `Retry-After`).
+- Ogranicz łączną liczbę subskrybentów (referencyjnie 50 000 → `507`).
 - Waliduj klucz publiczny i adres (sekcje 12.5 i 13.1). Zły JSON → `400`.
 - Rejestracja jest wywoływana często (każda synchronizacja i budzik) — zapisuj stan na dysk dopiero przy realnej zmianie, najlepiej odroczonym zapisem.
+- **Ruch z Tora (od 1.10-beta):** większość aplikacji łączy się z węzłów wyjściowych Tora, a wielu użytkowników dzieli jeden węzeł. Nie blokuj Tora i nie ustawiaj limitów tempa tak ciasnych jak dla pojedynczego adresu IP. Serwer `.onion` widzi wszystkich klientów jako połączenia z pętli zwrotnej — ZALECANE: włącz w Torze `HiddenServiceExportCircuitID haproxy` i licz limity osobno dla każdego obwodu.
 
 **Manifest i media**
 
 - Odpowiadaj `ETag` + `304`; `Cache-Control: public, max-age=60` jest rozsądne dla manifestu; `Vary: Host`, gdy adresy w manifeście zależą od hosta żądania.
-- Trzymaj manifest lekki (do kilkudziesięciu KB): manifest nie zawiera treści wpisów, więc nie powinien rosnąć w nieskończoność — regularnie odcinaj najstarsze pliki z tablicy `content` (np. trzymając 50–200 najnowszych pozycji). Twardy limit odpowiedzi w aplikacji wynosi 1 000 000 znaków (i max 10 000 plików w `content`).
+- Trzymaj manifest znacznie poniżej 1 000 000 znaków (serwer referencyjny: 900 000 i przy przekroczeniu odcina najstarsze nazwy plików treści).
 - Media: `Content-Type` zgodny z formatem, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=86400`. Nazwy plików mediów **muszą** zawierać prawidłowe rozszerzenie (`.jxl`, `.webp`, `.mp4`…) — po nim aplikacja filtruje.
 - Wygodnie ustalić jedną nazwę kanoniczną hosta i do niej odsyłać użytkowników, bo każda zmiana adresu to dla aplikacji nowy serwer.
-- **Prywatność mediów:** usuwaj metadane (EXIF, geolokalizację GPS) z publikowanych plików graficznych przed ich udostępnieniem. Zalecenie produkcyjne: automatyzuj konwersję multimediów podczas publikacji (obraz → JPEG XL/WebP, film → H.265 + H.264 ≤ 30 kl/s z dźwiękiem Opus i flagą `+faststart`, dźwięk → Opus, miniatura powiadomienia → mały WebP/JPEG).
+- Obrazy bez metadanych (EXIF, geolokalizacja) — serwer referencyjny usuwa je przy wgrywaniu. Od wersji 1.9.0 serwer referencyjny **sam konwertuje** wgrywane multimedia (obraz → JPEG XL, film → H.265 + H.264 ≤ 30 kl/s z Opusem i faststart, dźwięk → Opus, miniatura powiadomienia → mały WebP), jeśli ma ffmpeg (i cjxl dla JXL); bez ffmpeg przyjmuje tylko pliki w poprawnym formacie. Jego manifest jest minimalny (sekcja 6.5), a usunięcia leżą w `post/usuniecia.json`.
 - Stały adres wpisu `/e/<id>` (strona w HTML z treścią wpisu) daje wpisom stabilną tożsamość i sensowny cel kliknięcia; jeśli go serwujesz, ustaw restrykcyjne `Content-Security-Policy`.
 
 **Prywatność operatora**
@@ -1364,7 +999,7 @@ Rzeczy nieobowiązkowe dla aplikacji, ale potrzebne w produkcji. Wskazówki inż
 
 ## 18. Zgodność i ewolucja kontraktu
 
-- **`contractVersion` = 1 jest jedyną obsługiwaną wersją** w aplikacji 1.9-beta. Serwer z wyższą wersją jest ignorowany — aplikacja nie zgaduje.
+- **`contractVersion` = 1 jest jedyną obsługiwaną wersją** w aplikacji 1.9-beta i 1.10-beta. Serwer z wyższą wersją jest ignorowany — aplikacja nie zgaduje.
 - **Nowe pola** (nieznane aplikacji) są ignorowane, więc serwer może je dokładać bez ryzyka; stare aplikacje po prostu ich nie użyją. Tak działają `contentVersions`, `audio`, `video`, `primaryFeed`.
 - **Tryb zgodności wstecznej** dla plików treści: zapis `content` jako same napisy + osobna mapa `contentVersions` działa także ze starszymi aplikacjami (ignorują mapę i pobierają plik raz). Zapis obiektowy `{ "name", "v" }` też jest czytany.
 - **Starszy zapis jednego zdjęcia mema** (`imageUrl` na najwyższym poziomie zamiast `images`) jest nadal czytany.
@@ -1374,14 +1009,14 @@ Rzeczy nieobowiązkowe dla aplikacji, ale potrzebne w produkcji. Wskazówki inż
 
 ## 19. Budowa serwera i lista kontrolna
 
-Protokół opiera się wyłącznie na HTTP, JSON i kilku prymitywach kryptograficznych, więc serwer da się napisać w dowolnym języku i postawić na dowolnym hostingu. Poniżej cztery typowe architektury, szkic logiki, przewodnik wdrożeniowy krok po kroku i lista kontrolna.
+Protokół opiera się wyłącznie na HTTP, JSON i kilku prymitywach kryptograficznych, więc serwer da się napisać w dowolnym języku i postawić na dowolnym hostingu. Poniżej cztery typowe architektury, szkic logiki, praca z asystentem AI i lista kontrolna.
 
 ### 19.1. Wybór architektury
 
 | Poziom | Co to jest | Co potrzeba | Powiadomienia (push) |
 |---|---|---|---|
 | **1. Hosting statyczny** | Zwykłe pliki: `manifest.json`, `post/*.json`, `media/*` leżą na serwerze WWW (nginx, Caddy, Apache, bucket z hostingiem WWW). Skrypt albo CI składa pliki przy każdej zmianie. | Tylko `GET`. Poprawny `Content-Type` JSON, najlepiej `ETag`. | **Brak** — aplikacja odświeża serwer co 2 h, gdy jest otwarta, i na życzenie użytkownika. |
-| **2. Jeden proces z push** | Program w dowolnym języku obsługuje HTTP: manifest, pliki, media, `/push/register`, `/push/unregister`, LEP i wysyłkę budzików. Rekomendowany model dla większości samodzielnych wdrożeń. | Asynchroniczny serwer HTTP (długie odpytywanie trzyma tysiące połączeń), ECDH P-256, HKDF-SHA256, AES-256-GCM. | **Pełne**, ~1 s opóźnienia. |
+| **2. Jeden proces z push** | Program w dowolnym języku obsługuje HTTP: manifest, pliki, media, `/push/register`, `/push/unregister`, LEP i wysyłkę budzików. Tak działa serwer referencyjny. | Asynchroniczny serwer HTTP (długie odpytywanie trzyma tysiące połączeń), ECDH P-256, HKDF-SHA256, AES-256-GCM. | **Pełne**, ~1 s opóźnienia. |
 | **3. Proxy: statyka + proces push** | Serwer WWW (nginx/Caddy) serwuje pliki, a `/push/*` i `/lep/*` przekazuje do małego procesu. | Jak w poziomie 2; w proxy **limit odczytu ≥ 60 s** dla `/lep/sub/` (aplikacja trzyma połączenie ~50 s) i wyłączone buforowanie odpowiedzi tej ścieżki. | **Pełne.** |
 | **4. Zewnętrzny dystrybutor** | Serwer nie hostuje LEP: wysyła budziki przez dystrybutor UnifiedPush użytkownika (np. ntfy), POST-em na jego adres (sekcja 12.5). | Użytkownik musi w aplikacji wybrać zewnętrzny dystrybutor. Walidacja SSRF po stronie serwera jest wtedy obowiązkowa. | **Pełne**, zależne od dystrybutora. |
 
@@ -1435,63 +1070,28 @@ gdy_nowa_treść():
 | PHP | `openssl_pkey_derive` (klucz z surowego punktu trzeba opakować w DER/PEM), `hash_hkdf`, `openssl_encrypt('aes-256-gcm')` |
 | inne | każda biblioteka z ECDH P-256, HKDF-SHA256 i AES-256-GCM z 12-bajtowym `iv` i 16-bajtowym tagiem |
 
-### 19.3. Przewodnik wdrożeniowy: budowa serwera krok po kroku
+### 19.3. Praca z asystentem AI (dla osób, które nie programują)
 
-Poniższy plan opisuje optymalną ścieżkę tworzenia nowego serwera od zera w dowolnym języku backendowym (Node.js, Go, Python, Rust, PHP, Java):
+Cały dokument (w wersji tekstowej `protokol-serwera.txt`, obok tej strony) jest napisany tak, żeby asystent AI mógł na jego podstawie zbudować działający serwer. Sposób postępowania:
 
-#### Krok 1: Minimalny manifest statyczny (Poziom 1 — bez powiadomień)
-1. Przygotuj plik `manifest.json` zwracany pod adresem `https://twojadomena.example:2137/manifest.json`.
-2. Zdefiniuj `contractVersion: 1`, nazwę serwera `name`, `transport: "https"`, regulamin `terms` oraz zadeklaruj zdolności w `capabilities` (np. `["youtube_community_posts", "memes"]`).
-3. Zaimplementuj obsługę nagłówka `ETag` i zwracaj kod `304 Not Modified`, gdy manifest nie uległ zmianie.
-4. Upewnij się, że serwer nie stosuje żadnych przekierowań HTTP (`301`/`302`).
+1. Wklej asystentowi **cały** plik `protokol-serwera.txt` (na stronie projektu: `https://emmunioo.github.io/lewicowyt/protokol-serwera.txt`). **Nie podawaj mu kodu aplikacji** — ten dokument jest samowystarczalny; jeśli asystent o kod prosi, odpowiedz, że go nie masz i ma trzymać się wklejonej specyfikacji.
+2. Napisz, jaki język lub silnik chcesz (albo „najprostszy”), gdzie ma działać (domowy komputer, VPS, hosting statyczny, Tor) i **który poziom z 19.1** Cię interesuje.
+3. Poproś o gotowy projekt z instrukcją uruchomienia **oraz o test wektora E2E z sekcji 21** (jeśli Twój serwer wysyła budziki). Jako punkt odniesienia asystent ma w dokumencie **kompletny, sprawdzony serwer w Pythonie (sekcja 20.6)** — możesz poprosić o przeniesienie go na inny język lub silnik.
+4. Sprawdź wynik **ręcznie**: poleceniami `curl` z 19.5 i listą z 19.4. Zwróć uwagę na typowe pomyłki asystentów: przekierowania `http→https`, obrazy na innym hoście, manifest powyżej limitu, `octet-stream`, `Base64 URL-safe` zamiast standardowego, ten sam zaszyfrowany budzik wysyłany dwa razy.
+5. Przetestuj z aplikacją: dodaj serwer (w emulatorze `http://10.0.2.2:2137`), zaakceptuj regulamin, zobacz treść; wyślij budzik i sprawdź, czy telefon odświeżył serwer.
 
-#### Krok 2: Publikacja treści w osobnych plikach (`content`)
-1. W manifeście zadeklaruj listę plików w tablicy `content`, np. `["post/001.json", "post/002.json"]`.
-2. Dodaj mapę wersji `contentVersions: {"post/001.json": "1", "post/002.json": "1"}`.
-3. Każdy plik `/post/<id>.json` serwuj jako dokument JSON z odpowiednimi listami (`posts`, `memes`, `articles`). Wpisy mogą być generowane dynamicznie w locie z bazy danych SQL.
-4. Gdy edytujesz wpis, podnieś jego wersję w `contentVersions` (np. `"2"`). Aplikacja automatycznie dociągnie zaktualizowany plik.
-5. Przy usuwaniu wpisów dopisz na końcu listy `content` plik usunięć (np. `post/usuniecia.json` z listą `deletions`).
-
-#### Krok 3: Udostępnienie multimediów (`/media/*`)
-1. Skonfiguruj serwowanie obrazów, dźwięku i wideo z tego samego hosta (np. pod ścieżką `/media/<plik>`).
-2. Obrazy: format JPEG XL (`.jxl`), AVIF (`.avif`) lub WebP (`.webp`), rozmiar do 6 MB.
-3. Dźwięk: wyłącznie kodek Opus w kontenerze Ogg (`.opus`) lub WebM, rozmiar do 80 MiB.
-4. Wideo: kontener MP4 z flagą faststart (`moov` na początku pliku), kodek H.265 (hevc) lub H.264 (avc), maks. 30.0 kl/s, dźwięk Opus, rozmiar do 200 MiB.
-
-#### Krok 4: Wdrożenie powiadomień push i kolejki LEP (Poziom 2)
-1. Dodaj blok `push` do manifestu (`register` i `unregister`).
-2. Obsłuż `POST /push/register`: przyjmij `endpoint` i `pubkey` (waliduj klucz P-256 o długości 65 bajtów zaczynający się od `0x04`). Odpowiedz `200 {"ok":true}`.
-3. Zaimplementuj kolejkę LEP we własnym procesie:
-   - `POST /lep/pub/<temat>`: dopisuje wiadomość do bufora tematu i budzi oczekujących subskrybentów.
-   - `GET /lep/sub/<temat>?after=N`: trzyma połączenie (long-poll) do ~50 sekund lub natychmiast zwraca wiadomości, jeśli `wait=0` lub nadeszła nowa treść.
-4. Dla zewnętrznych dystrybutorów UnifiedPush zaimplementuj bezwzględną walidację SSRF adresu `endpoint`.
-
-#### Krok 5: Implementacja szyfrowania E2E budzików
-1. Zaimplementuj standard ECIES P-256 z HKDF-SHA256 i AES-256-GCM według specyfikacji z sekcji 13.
-2. Zweryfikuj poprawność swojej funkcji szyfrującej na oficjalnym wektorze testowym z sekcji 21 (wynik zaszyfrowania musi pasować do wektora).
-3. Przy publikacji nowej treści oznacz wpis jako `update: "significant"` i wyślij zaszyfrowany budzik do zarejestrowanych subskrybentów (generując świeżą parę efemeryczną i IV dla każdego odbiorcy).
-### 19.4. Praca z asystentem programistycznym (generowanie i weryfikacja kodu)
-
-Specyfikacja protokołu w wersji tekstowej (`protokol-serwera.txt`) jest w 100% samowystarczalna i zaprojektowana tak, aby asystent programistyczny mógł na jej podstawie bezbłędnie wygenerować kompletny serwer w wybranym języku (Node.js, Go, Python, Rust, PHP, Java):
-
-1. **Podaj wyłącznie specyfikację:** Wklej asystentowi całą treść pliku `protokol-serwera.txt` (lub podaj link `https://emmunioo.github.io/lewicowyt/protokol-serwera.txt`). Nie podawaj kodu źródłowego aplikacji mobilnej ani roboczych skryptów — specyfikacja zawiera kompletny kontrakt i wszystkie wymagane reguły.
-2. **Wskaż docelowe środowisko i poziom:** Określ pożądany język backendowy oraz poziom z sekcji 19.1 (np. Poziom 1 dla hostingu statycznego bez powiadomień lub Poziom 2 dla pełnego serwera z powiadomieniami push i kolejką LEP).
-3. **Wymuś weryfikację wektorami testowymi:** Zażądaj, aby kod szyfrowania E2E w wygenerowanym serwerze przeszedł test oficjalnego wektora kryptograficznego z sekcji 21, a manifest i pliki treści odpowiadały strukturze z sekcji 20.4.
-4. **Skontroluj wynik poleceniami curl:** Po uruchomieniu serwera zweryfikuj go poleceniami z sekcji 19.6. Zwróć szczególną uwagę na brak przekierowań HTTP 3xx, poprawność nagłówka Content-Type dla JSON i mediów oraz zasadę serwowania wszystkich zasobów z tego samego hosta.
-
-**Przykładowe zapytanie do asystenta:**
+Przykładowe polecenie:
 
 ```text
-Poniżej wklejam kompletną specyfikację protokołu serwera dla aplikacji mobilnej lewicowYT 1.9-beta.
-Napisz działający, produkcyjny serwer w [JĘZYK/ŚRODOWISKO], który:
-- Wystawia /manifest.json oraz pliki treści /post/{id}.json zgodnie z kontraktem (poziom 2: manifest + push + kolejka LEP).
-- Implementuje obsługę rejestracji powiadomień (POST /push/register, POST /push/unregister) oraz kolejkę LEP (POST /lep/pub, GET /lep/sub z long-pollingiem).
-- Szyfruje budziki E2E w standardzie ECIES P-256 (HKDF-SHA256 + AES-256-GCM) tak, aby kod pomyślnie przechodził wektor testowy z sekcji 21.
-- Obsługuje bazę danych [np. SQLite / PostgreSQL] do przechowywania wpisów i subskrybentów.
-- Dołącz szczegółową instrukcję uruchomienia oraz gotowe polecenia curl do weryfikacji wszystkich endpointów.
+Poniżej wklejam specyfikację protokołu serwera dla aplikacji lewicowYT. Napisz serwer w [JĘZYK], który:
+- wystawia manifest i pliki treści zgodnie ze specyfikacją (poziom 2 z sekcji 19.1: manifest + push + LEP),
+- przyjmuje wpisy z prostego pliku konfiguracyjnego,
+- szyfruje budziki E2E tak, by przechodził wektor testowy z sekcji 21,
+- waliduje klucz publiczny i adres dostarczenia (SSRF) przy rejestracji.
+Dołącz instrukcję uruchomienia i polecenia curl do sprawdzenia.
 ```
 
-### 19.5. Lista kontrolna wdrożenia
+### 19.4. Lista kontrolna
 
 **Minimum (bez push):**
 
@@ -1519,7 +1119,7 @@ Napisz działający, produkcyjny serwer w [JĘZYK/ŚRODOWISKO], który:
 - [ ] Obsługa fali rejestracji po budzikach; stary adres działa do wyrejestrowania.
 - [ ] `video` w ładunku tylko dla serwera głównego; `img` ≤ limitu kanału.
 
-### 19.6. Testowanie i typowe błędy
+### 19.5. Testowanie i typowe błędy
 
 **Testy ręczne:**
 
@@ -1537,7 +1137,7 @@ curl -s "https://serwer.example:2137/lep/sub/0123456789abcdef0123456789abcdef?af
 # → {"msgs":[{"seq":…,"data":"eyJ2IjoxLC…"}],"cursor":…}
 ```
 
-Do lokalnych testów w emulatorze Androida wystarczy wpisać adres komputera lokalnego: `http://10.0.2.2:2137/manifest.json`. Pozwala to na pełną weryfikację pobierania manifestu, plików treści, rejestracji oraz dostarczania budzików push bez konieczności wystawiania serwera do publicznego internetu.
+Testowy serwer domyślny w repozytorium (`serwer testowy domyslny`, port 2140) pozwala od ręki wysyłać budziki do emulatora (`/test/video`, `/test/item`, `/test/decoy`) — szczegóły w jego `README.md`. Aplikację debug kieruje się na niego właściwością Gradle `-Plewicowyt.localTestServer=http://10.0.2.2:2140/manifest.json`; wersja release zawsze używa produkcyjnego serwera domyślnego.
 
 **Najczęstsze błędy i ich objawy:**
 
@@ -1824,11 +1424,7 @@ Serwer z własnym relayem LEP i deklaracją `primaryFeed` (sekcja 14):
 
 ### 20.4. Pełny przykład „pliki treści + primaryFeed + posty + memy + artykuły”
 
-Poniższy przykład przedstawia w pełni zweryfikowany manifest łączący pliki treści, deklarację serwera głównego oraz pozycje multimedialne.
-
-Ten przykład stanowi wzorcowy punkt odniesienia zgodny z testem jednostkowym aplikacji (`ProtocolDocExampleTest.kt`) — przechodzi przez prawdziwy parser aplikacji Android. Wszystkie zasoby serwowane są z tego samego hosta pod domyślnym portem `:2137`.
-
-`GET /manifest.json`:
+Ten przykład jest też testem jednostkowym aplikacji (`ProtocolDocExampleTest`) — przechodzi przez prawdziwy parser. Jeśli zmieniasz go tutaj, zmień go także w teście.
 
 ```json
 {
@@ -1847,8 +1443,8 @@ Ten przykład stanowi wzorcowy punkt odniesienia zgodny z testem jednostkowym ap
     { "id": "mastodon", "name": "Mastodon", "hosts": ["mastodon.social"] }
   ],
   "push": {
-    "register": "https://twojserwer.example:2137/push/register",
-    "unregister": "https://twojserwer.example:2137/push/unregister"
+    "register": "https://twojserwer.example/push/register",
+    "unregister": "https://twojserwer.example/push/unregister"
   },
   "primaryFeed": {
     "creators": ["UCXXXXXXXXXXXXXXXXXXXXXX"],
@@ -1856,12 +1452,13 @@ Ten przykład stanowi wzorcowy punkt odniesienia zgodny z testem jednostkowym ap
       { "channelId": "UCXXXXXXXXXXXXXXXXXXXXXX", "videoId": "dQw4w9WgXcQ", "publishedAtMillis": 1761980400000 }
     ]
   },
-  "content": ["post/2026-11-01-a1b2.json", "post/2026-11-01-c3d4.json", "post/usuniecia.json"],
-  "contentVersions": { "post/2026-11-01-a1b2.json": "2", "post/2026-11-01-c3d4.json": "1", "post/usuniecia.json": "1" }
+  "content": ["post/2026-11-01-a1b2.json", "post/2026-11-01-c3d4.json"],
+  "contentVersions": { "post/2026-11-01-a1b2.json": "2", "post/2026-11-01-c3d4.json": "1" },
+  "deletions": ["https://twojserwer.example/p/usuniety-wpis"]
 }
 ```
 
-Plik treści `GET /post/2026-11-01-a1b2.json`:
+I plik treści do niego (`post/2026-11-01-a1b2.json`):
 
 ```json
 {
@@ -1869,21 +1466,21 @@ Plik treści `GET /post/2026-11-01-a1b2.json`:
     {
       "author": "Kolektyw Przykładowy",
       "text": "Nowy odcinek podcastu.",
-      "url": "https://twojserwer.example:2137/p/odcinek-12",
+      "url": "https://twojserwer.example/p/odcinek-12",
       "update": "significant",
       "publishedAtMillis": 1761980400000,
-      "audio": { "url": "https://twojserwer.example:2137/media/odcinek-12.opus", "durationMs": 1834000, "title": "Odcinek 12" }
+      "audio": { "url": "https://twojserwer.example/media/odcinek-12.opus", "durationMs": 1834000, "title": "Odcinek 12" }
     }
   ],
   "memes": [
     {
       "title": "Mem tygodnia",
       "source": "Kolektyw Przykładowy",
-      "url": "https://twojserwer.example:2137/m/42",
+      "url": "https://twojserwer.example/m/42",
       "publishedAtMillis": 1761984000000,
       "images": [
-        { "imageUrl": "https://twojserwer.example:2137/media/m42-1.jxl", "notifyImageUrl": "https://twojserwer.example:2137/media/m42-1.jpg", "imageQuality": 80 },
-        { "imageUrl": "https://twojserwer.example:2137/media/m42-2.jxl", "imageQuality": 80 }
+        { "imageUrl": "https://twojserwer.example/media/m42-1.jxl", "notifyImageUrl": "https://twojserwer.example/media/m42-1.jpg", "imageQuality": 80 },
+        { "imageUrl": "https://twojserwer.example/media/m42-2.jxl", "imageQuality": 80 }
       ]
     }
   ],
@@ -1892,26 +1489,16 @@ Plik treści `GET /post/2026-11-01-a1b2.json`:
       "kind": "article",
       "source": "Kolektyw Przykładowy",
       "title": "Relacja z protestu",
-      "url": "https://twojserwer.example:2137/a/protest",
+      "url": "https://twojserwer.example/a/protest",
       "text": "Krótka zajawka relacji.",
       "publishedAtMillis": 1761987600000,
       "video": {
-        "hevc": { "url": "https://twojserwer.example:2137/media/protest-h265.mp4", "width": 1280, "height": 720, "fps": 30, "bytes": 4200000 },
-        "avc":  { "url": "https://twojserwer.example:2137/media/protest-h264.mp4", "width": 854, "height": 480, "fps": 30, "bytes": 3100000 },
+        "hevc": { "url": "https://twojserwer.example/media/protest-h265.mp4", "width": 1280, "height": 720, "fps": 30, "bytes": 4200000 },
+        "avc":  { "url": "https://twojserwer.example/media/protest-h264.mp4", "width": 854, "height": 480, "fps": 30, "bytes": 3100000 },
         "durationMs": 95000,
         "title": "Relacja z protestu"
       }
     }
-  ]
-}
-```
-
-Plik usunięć `GET /post/usuniecia.json` (zgodnie z sekcją 6.5 i 8.4 usunięcia deklaruje się w pliku treści, a nie w manifeście):
-
-```json
-{
-  "deletions": [
-    "https://twojserwer.example:2137/p/usuniety-wpis"
   ]
 }
 ```
@@ -1938,7 +1525,7 @@ GET /lep/sub/0123456789abcdef0123456789abcdef?after=0&wait=0
 
 Pełny serwer poziomu 2 z sekcji 19.1: manifest w trybie plików treści, pliki treści, media, rejestracja i wyrejestrowanie push, LEP (publikacja i długie odpytywanie) oraz wysyłka budzików zaszyfrowanych E2E. Został napisany **wyłącznie na podstawie tego dokumentu** i sprawdzony zestawem 27 testów (media — ręcznie), które odtwarzają zachowanie aplikacji według dokumentu: nagłówki i `304`; odrzucanie klucza spoza krzywej i adresów SSRF; idempotentna rejestracja i wyrejestrowanie; LEP (puste `wait=0`, długie odpytywanie budzone w ułamku sekundy, `cursor`, kursor wyprzedzający kolejkę, rosnące `seq`); świeży blob na każdy budzik oraz szum; a ponadto wyjście serwera przepuszczono przez prawdziwy parser aplikacji, a budzik odszyfrowano ścieżką deszyfracji aplikacji. Nie zastępuje testu z telefonem.
 
-Przedstawiony kod stanowi czysty szablon architektoniczny (starter template) — stan przetrzymywany jest w pamięci i może posłużyć jako gotowy punkt startowy do budowy serwera w dowolnym języku.
+Traktuj go jako wzorzec do przeniesienia na inny język, nie jako gotowy produkt: stan trzyma w pamięci, nie ma limitów tempa rejestracji (sekcja 16) ani TLS (postaw przed nim proxy).
 
 ```python
 #!/usr/bin/env python3
@@ -2291,7 +1878,7 @@ if __name__ == "__main__":
 
 ## 21. Wektor testowy E2E i kod szyfrowania
 
-Wektor z ustalonymi kluczami i `iv` — wynik jest powtarzalny. **W produkcji klucz efemeryczny i `iv` są LOSOWE przy każdym budziku.** Poniższy wektor testowy pozwala zweryfikować poprawność implementacji ECIES w dowolnym języku backendowym (Node.js, Python, Go, Rust, Java/Kotlin):
+Wektor z ustalonymi kluczami i `iv` — wynik jest powtarzalny. **W produkcji klucz efemeryczny i `iv` są LOSOWE przy każdym budziku.** Wektor odtworzono bajt w bajt w czterech implementacjach: Node.js (serwer referencyjny), Java (ścieżka identyczna jak `CommunityE2E.decryptWith` w aplikacji), Python i Go (przykłady niżej).
 
 ```json
 {
@@ -2313,7 +1900,7 @@ Jak użyć: zaszyfruj `plaintext` kluczem publicznym `recipientPubB64` z `ephPri
 
 **Nie porównuj całego `blob` znak w znak, jeśli Twoja biblioteka serializuje JSON inaczej:** kolejność pól (`v`, `epk`, `iv`, `ct`, `tag`) albo spacje w JSON zmieniają Base64 całości, a aplikacja przyjmuje każdą poprawną postać. Przykłady 21.2 i 21.3 zachowują kolejność z wektora, więc dla nich cały `blob` wychodzi identyczny.
 
-### 21.1. Node.js (biblioteka standardowa node:crypto)
+### 21.1. Node.js (bez zależności, jak serwer referencyjny)
 
 ```js
 import crypto from "node:crypto";
@@ -2435,11 +2022,9 @@ func EncryptFor(appPubB64 string, plaintext []byte) (string, error) {
 | Wysyłka do wszystkich staje | Nie zwalidowany klucz publiczny jednego subskrybenta (punkt spoza krzywej) rzuca wyjątek w pętli wysyłki. |
 | Rejestracja kończy się `400 Niepoprawny klucz publiczny` mimo dobrego klucza | Klucz odebrany po złym zdekodowaniu (np. `+` zamienione na spację w adresie URL), albo serwer oczekuje Base64 URL-safe zamiast standardowego. Aplikacja wysyła klucz w JSON-ie jako Base64 **standardowe**. |
 
-## 22. Mapa kodu źródłowego i architektura implementacji
+## 22. Mapa źródeł
 
-### 22.1. Aplikacja mobilna (lewicowYT 1.9-beta / Android)
-
-Poniższe zestawienie wskazuje moduły aplikacji lewicowYT odpowiadające za poszczególne reguły protokołu (ścieżka bazowa: `app/src/main/kotlin/pl/lewicowyt/notifier/…`):
+Gdzie w kodzie sprawdzić każdą regułę (aplikacja: `app/src/main/kotlin/pl/lewicowyt/notifier/…`; serwer referencyjny: `serwer społeczności idiotoodporny/…`).
 
 | Temat | Plik |
 |---|---|
@@ -2456,16 +2041,13 @@ Poniższe zestawienie wskazuje moduły aplikacji lewicowYT odpowiadające za pos
 | Rejestracja push, rotacja, wyrejestrowanie | `community/push/CommunityPushManager.kt`, `community/push/CommunityUnregisterWorker.kt`, `community/push/CommunityPushRegistry.kt` |
 | LEP: odpytywanie, kursor, polityka oczekiwania | `community/push/EmbeddedPush.kt`, `community/push/EmbeddedPushService.kt`, `community/push/LepPollPolicy.kt`, `community/push/PushInbox.kt` |
 | FCM (awaryjny) | `messaging/FeedMessagingService.kt` |
-| Szyfrowanie i deszyfracja E2E | `community/push/CommunityE2E.kt` |
+| E2E | `community/push/CommunityE2E.kt`; serwer: `e2e.js` |
 | Film serwera głównego | `messaging/ServerNotificationHandler.kt`, `community/push/CommunityWakeProcessor.kt` (`maybeDeliverPrimaryVideo`) |
 | Weryfikacja serwera głównego (`primaryFeed`) | `community/CommunityPrimaryHealth.kt`, `ui/AppViewModel.kt` |
-| Automatyczny test zgodności przykładów z dokumentacji | `app/src/test/kotlin/pl/lewicowyt/notifier/community/ProtocolDocExampleTest.kt` |
-
-### 22.2. Implementacja serwerowa i architektura bazy danych
-
-Dla twórców serwerów kluczowa jest świadomość, że protokół definiuje **kontrakt komunikacyjny HTTP**, a nie wewnętrzny model przechowywania danych:
-
-- **Relacyjne bazy danych SQL (PostgreSQL, MySQL, MariaDB, SQLite):** Pliki treści (`post/{id}.json`) **nie muszą być fizycznymi plikami na dysku serwera**. Serwer może przechowywać wpisy w tabeli bazy danych (np. `posts(id, author, text, url, published_at, audio_url, ...)`) i generować odpowiedź JSON w locie pod adresem wskazanym w tablicy `content`.
-- **Magazyny klucz-wartość i NoSQL (Redis, MongoDB):** Wpisy mogą być buforowane lub serializowane w pamięci RAM.
-- **Wersjonowanie treści:** Zmiana rekordu w bazie danych powinna skutkować inkrementacją wersji w mapie `contentVersions` w `manifest.json` (np. zmiana z `"1"` na `"2"`), co spowoduje ponowne pobranie pliku przez aplikację.
-- **Niezależność implementacji:** Serwer można zaimplementować w dowolnej technologii — Node.js, Go, Python, Rust, PHP czy C#. Jako samowystarczalny punkt odniesienia przygotowano pełny, przetestowany serwer w Pythonie (sekcja 20.6) oraz oficjalne wektory kryptograficzne E2E (sekcja 21).
+| Serwer: manifest, pliki treści (w tym plik usunięć), tożsamość linków | `manifest.js`, `server.js` (`serveContentFile`, `servePermalink`) |
+| Serwer: rejestracja, SSRF, wysyłka, szum | `push.js` |
+| Serwer: LEP | `lep.js` |
+| Serwer: nagłówki mediów, kontrola MP4/Opus, metadane | `server.js`, `media.js`, `metadata.js` |
+| Serwer: wgrywanie i konwersja multimediów | `uploads.js`, `convert.js` |
+| Serwer: magazyn w bazie danych (SQLite) i jego szyfrowanie | `store.js`, `dbcrypto.js` |
+| Test przykładu z dokumentacji | `app/src/test/kotlin/pl/lewicowyt/notifier/community/ProtocolDocExampleTest.kt` |
