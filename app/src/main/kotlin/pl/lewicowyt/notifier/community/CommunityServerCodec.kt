@@ -17,6 +17,7 @@ object CommunityServerCodec {
             p.unregisterUrl?.let { put("u", it) }
             if (p.requiresNonPrivateTor) put("nt", true)
             p.relayBase?.let { put("rl", it) }
+            if (p.relays.isNotEmpty()) put("rls", JSONArray(p.relays))
             p.fcm?.let {
                 put(
                     "fcm",
@@ -47,6 +48,7 @@ object CommunityServerCodec {
             fcm,
             o.optBoolean("nt", false),
             o.optString("rl").ifBlank { null },
+            o.optJSONArray("rls")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
         )
     }
 

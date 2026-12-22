@@ -598,6 +598,34 @@ class CommunityManifestParserTest {
     }
 
     @Test
+    fun `push relays list is parsed, cleaned and capped - only https in the server's transport class`() {
+        val base = "https://serwer.example"
+        val many = (1..12).joinToString(",") { "\"https://r$it.example/\"" }
+        val parsed = parseInline(
+            manifestWithPush(
+                base,
+                """"relay": "https://r1.example", "relays": [" https://r1.example/ ", "https://r2.example", "https://r1.example", "http://zly.example", "", "ftp://x", "https://relay.onion"]""",
+                "https",
+            ),
+            sourceEndpoint = "$base/manifest.json",
+        )!!
+        assertEquals(listOf("https://r1.example", "https://r2.example"), parsed.push!!.relays)
+        assertEquals("https://r1.example", parsed.push!!.relayBase)
+        val capped = parseInline(manifestWithPush(base, """"relays": [$many]""", "https"), sourceEndpoint = "$base/manifest.json")!!
+        assertEquals(8, capped.push!!.relays.size)
+    }
+
+    @Test
+    fun `push relays absent or empty after filtering leaves relays empty (fallback to relay)`() {
+        val base = "https://serwer.example"
+        val none = parseInline(manifestWithPush(base, """"relay": "https://r1.example"""", "https"), sourceEndpoint = "$base/manifest.json")!!
+        assertEquals(emptyList<String>(), none.push!!.relays)
+        val bad = parseInline(manifestWithPush(base, """"relay": "https://r1.example", "relays": ["http://x.example", 5, null]""", "https"), sourceEndpoint = "$base/manifest.json")!!
+        assertEquals(emptyList<String>(), bad.push!!.relays)
+        assertEquals("https://r1.example", bad.push!!.relayBase)
+    }
+
+    @Test
     fun `A-05 clearnet server cannot point relay at onion or LAN`() {
         val base = "https://serwer.example"
         listOf("http://abcdefgh234567.onion:2137", "http://192.168.0.10:2139").forEach { relay ->

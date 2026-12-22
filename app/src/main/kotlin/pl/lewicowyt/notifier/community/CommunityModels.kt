@@ -213,6 +213,9 @@ data class CommunityPushConfig(
     // LEP (np. serwer domyślny w GCP), deklaruje tu zewnętrzny relay — apka long-polluje `${relay}/lep/sub/…`,
     // a serwer POST-uje budziki na `${relay}/lep/pub/…`. Null = apka używa hosta serwera (serwer hostuje LEP sam).
     val relayBase: String? = null,
+    // Lista RELAYÓW (shardów) LEP z `push.relays` — apka wybiera relay dla tematu ze skrótu tematu ([pl.lewicowyt.notifier.community.push.LepRelays]).
+    // Pusta = brak shardingu: używany jest [relayBase] (albo host serwera). Serwery sprzed shardingu wysyłają tylko `push.relay`.
+    val relays: List<String> = emptyList(),
 )
 
 /** Publiczny config klienta Firebase (z bloku push.fcm) — do inicjalizacji osobnej instancji FirebaseApp. */

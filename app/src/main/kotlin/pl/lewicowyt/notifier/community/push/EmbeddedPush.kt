@@ -10,6 +10,7 @@ import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import pl.lewicowyt.notifier.community.COMMUNITY_USER_AGENT
 import pl.lewicowyt.notifier.network.PrivacyHttpClient
@@ -39,12 +40,38 @@ object EmbeddedPush {
         return "${u.scheme}://${u.host}:${u.port}"
     }
 
-    /** Zapewnia topic dla serwera i zwraca endpoint PUBLIKACJI do zarejestrowania u serwera. */
-    fun pubEndpoint(c: Context, serverId: String, base: String): String {
+    /**
+     * Zapewnia topic dla serwera i zwraca endpoint PUBLIKACJI do zarejestrowania u serwera. Relay wybieramy ze SKRÓTU TEMATU
+     * ([LepRelays.pick]) z aktualnej listy [relays] manifestu — publikacja (`/register`) i odbiór (`poll`, który czyta `base_<serverId>`)
+     * używają więc zawsze tego samego relaya. Gdy lista zmieniła się tak, że dla tego samego tematu wypada INNY relay (np. serwer
+     * dołożył shard), zapisujemy nowy, zerujemy kursor (nowy relay ma własną numerację) i przerywamy long-poll na starym relayu;
+     * nowy endpoint zostaje zarejestrowany u serwera przez wołającego. Null = pusta lista (nie ma gdzie).
+     */
+    fun pubEndpoint(c: Context, serverId: String, relays: List<String>): String? {
+        val list = LepRelays.normalize(relays)
         val prefs = p(c)
         val topic = prefs.getString("topic_$serverId", null) ?: newTopic()
-        prefs.edit().putString("topic_$serverId", topic).putString("base_$serverId", base).apply()
+        val base = LepRelays.pick(topic, list) ?: return null
+        val oldBase = prefs.getString("base_$serverId", null)
+        val moved = oldBase != null && oldBase != base
+        prefs.edit()
+            .putString("topic_$serverId", topic)
+            .putString("base_$serverId", base)
+            .putString("relays_$serverId", JSONArray(list).toString())
+            .apply { if (moved) remove("cursor_$topic") }
+            .apply()
+        if (moved) interrupt(serverId)
         return "$base/lep/pub/$topic"
+    }
+
+    /** Ostatnia lista relayów serwera (z manifestu) — do rotacji tematu; pusta, gdy zapisano tylko pojedynczą bazę. */
+    fun relaysOf(c: Context, serverId: String): List<String> {
+        val prefs = p(c)
+        val stored = prefs.getString("relays_$serverId", null)
+            ?.let { runCatching { JSONArray(it) }.getOrNull() }
+            ?.let { a -> (0 until a.length()).map { a.optString(it) } }
+            ?.let { LepRelays.normalize(it) }
+        return if (!stored.isNullOrEmpty()) stored else listOfNotNull(prefs.getString("base_$serverId", null))
     }
 
     /** Wynik rotacji: stary endpoint (do wyrejestrowania) i nowy (do rejestracji) + tematy (do zatwierdzenia/cofnięcia). */
@@ -62,17 +89,23 @@ object EmbeddedPush {
      * serwer/relay nie łączy nowej subskrypcji ze starą. Wołane po KAŻDYM budziku (wraz z rotacją klucza E2E
      * i re-rejestracją nowego endpointu w CommunityPushManager). Zwraca stary i nowy endpoint PUBLIKACJI.
      */
-    fun rotateTopic(c: Context, serverId: String, base: String): Rotation {
+    fun rotateTopic(c: Context, serverId: String, relays: List<String>): Rotation {
+        val list = LepRelays.normalize(relays)
+        require(list.isNotEmpty()) { "rotateTopic: brak relayów" }
         val prefs = p(c)
         val oldTopic = prefs.getString("topic_$serverId", null)
-        val oldEndpoint = oldTopic?.let { "$base/lep/pub/$it" }
         val oldBase = prefs.getString("base_$serverId", null)
+        // stary endpoint: relay, na którym STARY temat faktycznie był (zapisana baza), a nie relay wyliczony dla nowej listy
+        val oldEndpoint = oldTopic?.let { t -> (oldBase ?: LepRelays.pick(t, list))?.let { "$it/lep/pub/$t" } }
         val topic = newTopic()
+        // nowy temat może trafić na INNY relay niż poprzedni (skrót tematu) — rejestracja i odbiór od razu używają relaya nowego tematu
+        val base = LepRelays.pick(topic, list)!!
         // A-22: kursor jest per TEMAT. Nowy temat startuje od zera (brak klucza). A-28: kursor STAREGO tematu
         // kasujemy dopiero w [finishRotation] (po 2xx z serwera) — przy porażce [revertRotation] wraca do niego.
         prefs.edit()
             .putString("topic_$serverId", topic)
             .putString("base_$serverId", base)
+            .putString("relays_$serverId", JSONArray(list).toString())
             .commit()
         return Rotation(serverId, oldEndpoint, "$base/lep/pub/$topic", oldTopic, topic, oldBase)
     }
@@ -137,6 +170,7 @@ object EmbeddedPush {
         prefs.edit()
             .remove("topic_$serverId")
             .remove("base_$serverId")
+            .remove("relays_$serverId")
             .apply { topic?.let { remove("cursor_$it") } }
             .apply()
     }

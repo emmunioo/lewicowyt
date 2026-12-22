@@ -42,6 +42,17 @@ class CommunityServerCodecTest {
     }
 
     @Test
+    fun `relays list survives the round trip and old json without it yields empty list`() {
+        val push = CommunityPushConfig("https://s.example/register", null, relayBase = "https://r1.example", relays = listOf("https://r1.example", "https://r2.example"))
+        val restored = CommunityServerCodec.pushFromJson(CommunityServerCodec.pushToJson(push))!!
+        assertEquals(listOf("https://r1.example", "https://r2.example"), restored.relays)
+        assertEquals("https://r1.example", restored.relayBase)
+        val legacy = CommunityServerCodec.pushFromJson("""{"r":"https://s.example/register","rl":"https://r1.example"}""")!!
+        assertEquals(emptyList<String>(), legacy.relays)
+        assertEquals("https://r1.example", legacy.relayBase)
+    }
+
+    @Test
     fun `blank json yields null push`() {
         assertNull(CommunityServerCodec.pushFromJson(null))
         assertNull(CommunityServerCodec.pushFromJson("{}")) // brak register = brak configu

@@ -240,13 +240,31 @@ object CommunityManifestParser {
             .takeIf { it.isNotEmpty() && it.toCommunityUrlOrNull() != null }
             ?.trimEnd('/')
             ?.takeIf { relayAllowedForServer(it, sourceHost) }
+        // push.relays (sharding po temacie): tylko https, w tej samej klasie transportu co serwer (jak push.relay), maks. 8 shardów.
+        // Brak/pusta po filtrowaniu lista → apka zostaje przy pojedynczym `relay` (kompatybilność z serwerami sprzed shardingu).
+        val relays = parseRelayList(obj.optJSONArray("relays"), sourceHost)
         return CommunityPushConfig(
             registerUrl = register,
             unregisterUrl = unregister,
             fcm = fcm,
             requiresNonPrivateTor = requiresNonPrivateTor,
             relayBase = relayBase,
+            relays = relays,
         )
+    }
+
+    private fun parseRelayList(array: org.json.JSONArray?, sourceHost: String?): List<String> {
+        array ?: return emptyList()
+        val serverLocal = sourceHost != null && (isPrivateHost(sourceHost) || sourceHost.trimEnd('.').endsWith(".onion", ignoreCase = true))
+        val raw = ArrayList<String>()
+        for (i in 0 until array.length()) {
+            if (raw.size >= MAX_RELAYS) break
+            val value = array.optText(i).trim().trimEnd('/')
+            // clearnet: tylko https; serwer .onion/LAN: ten sam host (relayAllowedForServer) w schemacie dozwolonym dla jego transportu
+            val schemeOk = value.startsWith("https://", ignoreCase = true) || serverLocal
+            if (schemeOk && value.toCommunityUrlOrNull() != null && relayAllowedForServer(value, sourceHost)) raw += value
+        }
+        return pl.lewicowyt.notifier.community.push.LepRelays.normalize(raw)
     }
 
     /** URL rejestracji push: https / .onion / LAN-http, tylko na hoście serwera (jak obrazy, ale bez wymogu formatu). */
@@ -584,6 +602,7 @@ object CommunityManifestParser {
         return raw.coerceAtMost(System.currentTimeMillis() + FUTURE_TOLERANCE_MS)
     }
 
+    private const val MAX_RELAYS = 8
     private const val MAX_URL_CHARS = 4_096
     private const val MIN_PUBLISHED_MS = 1_104_537_600_000L // 2005-01-01
     private const val FUTURE_TOLERANCE_MS = 5L * 60 * 1000

@@ -201,8 +201,10 @@ object CommunityPushManager {
                 if (mode == PushSettings.Mode.EMBEDDED) {
                     // wbudowany dystrybutor: endpoint = topic LEP. Baza = zadeklarowany RELAY (gdy serwer sam nie
                     // hostuje LEP, np. domyślny w GCP), inaczej host serwera. Serwer POST-uje budzik na ten endpoint.
-                    (push.relayBase ?: EmbeddedPush.originOf(push.registerUrl))?.let { base ->
-                        val endpoint = EmbeddedPush.pubEndpoint(context, serverId, base)
+                    // Sharding: lista relayów z manifestu (push.relays), a bez niej pojedynczy relay / host serwera. Relay dla tematu
+                    // wybiera EmbeddedPush ze skrótu tematu — ten sam adres służy rejestracji i odbiorowi.
+                    val relays = push.relays.ifEmpty { listOfNotNull(push.relayBase ?: EmbeddedPush.originOf(push.registerUrl)) }
+                    EmbeddedPush.pubEndpoint(context, serverId, relays)?.let { endpoint ->
                         postRegister(context, serverId, push.registerUrl, endpoint = endpoint, token1 = null)
                     }
                 } else {
@@ -300,11 +302,12 @@ object CommunityPushManager {
                     // WBUDOWANY: rotuj TOPIC (nowy, nieskorelowalny) i re-rejestruj nowy endpoint z NOWYM kluczem
                     // E2E (rotateKey zrobiony wyżej → publicKeyB64 zwraca już nowy). Stary endpoint wyrejestrowujemy
                     // z OPÓŹNIENIEM (CommunityUnregisterWorker) — dekorelacja w czasie, jak przy zewnętrznym flow.
-                    val base = EmbeddedPush.baseOf(context, serverId) ?: EmbeddedPush.originOf(sp.register)
-                    if (base == null) {
+                    // Nowy temat może trafić na inny relay niż stary (sharding po skrócie tematu) — lista z ostatniego sync manifestu.
+                    val relays = EmbeddedPush.relaysOf(context, serverId).ifEmpty { listOfNotNull(EmbeddedPush.originOf(sp.register)) }
+                    if (relays.isEmpty()) {
                         settle(serverId, false)
                     } else {
-                        val rot = EmbeddedPush.rotateTopic(context, serverId, base)
+                        val rot = EmbeddedPush.rotateTopic(context, serverId, relays)
                         val ok = postRegister(
                             context, serverId, sp.register, endpoint = rot.newEndpoint, token1 = null,
                             pubkey = staged[serverId] ?: CommunityE2E.publicKeyB64(context, serverId),
