@@ -147,6 +147,27 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(libjxl)
 
+# libjxl wymusza "-Xclang -mrelax-all" (najdłuższe formy instrukcji). W Debug (-O0) na armeabi-v7a duże funkcje
+# przekraczają wtedy zasięg adresowania Thumb: "out of range pc-relative fixup value". Zdejmujemy tę opcję tylko tam;
+# wariant release i pozostałe ABI budują się bez zmian.
+if(ANDROID_ABI STREQUAL "armeabi-v7a" AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    function(lewicowyt_bez_relax_all katalog)
+        get_property(cele DIRECTORY "${katalog}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(cel IN LISTS cele)
+            get_target_property(opcje ${cel} COMPILE_OPTIONS)
+            if(opcje)
+                list(REMOVE_ITEM opcje "SHELL:-Xclang -mrelax-all")
+                set_target_properties(${cel} PROPERTIES COMPILE_OPTIONS "${opcje}")
+            endif()
+        endforeach()
+        get_property(podkatalogi DIRECTORY "${katalog}" PROPERTY SUBDIRECTORIES)
+        foreach(podkatalog IN LISTS podkatalogi)
+            lewicowyt_bez_relax_all("${podkatalog}")
+        endforeach()
+    endfunction()
+    lewicowyt_bez_relax_all("${libjxl_SOURCE_DIR}")
+endif()
+
 # jxl_jni.c zostaje w C (JNI), a pusty jxl_cxx_link.cc sprawia, że CMake linkuje target linkerem C++
 # (clang++) i wciąga libc++ — wymagane, bo jxl_dec-static to C++.
 add_library(lewicowyt_jxl SHARED jxl_jni.c jxl_cxx_link.cc)
