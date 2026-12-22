@@ -1416,7 +1416,7 @@
     <section class="hero" id="top">
       <div class="shell hero-grid">
         <div>
-          <p class="eyebrow"><span class="eyebrow-dot"></span> Wersja 1.9-beta · Android 8.0+</p>
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Wersja 1.10 · Android 8.0+</p>
           <h1>Lewicowi twórcy.<br><span class="hero-highlight">W jednym miejscu.</span></h1>
           <p class="hero-copy">
             lewicowYT zbiera nowe filmy, Shorty i transmisje wybranych kanałów w jednej,
@@ -1424,7 +1424,7 @@
             kontroli nad listą obserwowanych.
           </p>
           <div class="actions">
-            <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.9-beta/lewicowYT-1.9-beta-arm64.apk">
+            <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.10/lewicowYT-1.10-arm64.apk">
               Pobierz APK<span data-apk-abi></span> <span class="button-arrow" aria-hidden="true">↓</span>
             </a>
             <a class="button button-secondary" href="https://github.com/emmunioo/lewicowyt" target="_blank" rel="noopener noreferrer">
@@ -1557,14 +1557,15 @@
             <h2 class="privacy-title">Twoja lista zostaje na Twoim telefonie.</h2>
             <p class="privacy-copy">
               Historia, obserwowani twórcy i ustawienia są przechowywane lokalnie — bez konta i profilu użytkownika.
-              Powiadomienia o filmach dostarcza serwer domyślny lewicowYT działający w Google Cloud Run: widzi adres IP
-              i czas połączeń, ale nie Twoje ustawienia, a budziki są szyfrowane end-to-end. Możesz go zastąpić własnym
-              serwerem społeczności, także .onion przez Tor. Serwer domyślny nie używa push Google (FCM) — budziki idą wyłącznie przez UnifiedPush.
+              Powiadomienia o filmach dostarcza serwer domyślny lewicowYT, dostępny wyłącznie jako usługa .onion w sieci Tor:
+              nie widzi Twojego adresu IP, nie zna Twoich ustawień i nie dostaje od telefonu żadnego adresu ani klucza.
+              Wszyscy odbierają ten sam podpisany komunikat o nowym filmie, a telefon sam wybiera, co pokazać. Możesz go zastąpić
+              własnym serwerem społeczności. Serwer domyślny nie używa push Google (FCM).
             </p>
           </div>
           <ul class="privacy-list">
             <li><span class="check" aria-hidden="true">✓</span><span>Brak dostępu do lokalizacji, kontaktów, mikrofonu, kamery i prywatnych plików.</span></li>
-            <li><span class="check" aria-hidden="true">✓</span><span>Połączenia przez HTTPS i szyfrowany DNS; zwykły HTTP tylko do serwerów w sieci lokalnej, adresy .onion wyłącznie przez wbudowany Tor.</span></li>
+            <li><span class="check" aria-hidden="true">✓</span><span>Połączenia przez HTTPS i szyfrowany DNS; serwery społeczności domyślnie przez wbudowany Tor, adresy .onion wyłącznie przez niego; zwykły HTTP poza Torem tylko w sieci lokalnej.</span></li>
             <li><span class="check" aria-hidden="true">✓</span><span>Historia starsza niż 60 dni i powiadomienia starsze niż 14 dni są automatycznie usuwane.</span></li>
             <li><span class="check" aria-hidden="true">✓</span><span>Klucz YouTube API, jeśli go podasz, jest szyfrowany z użyciem Android Keystore.</span></li>
           </ul>
@@ -1607,10 +1608,10 @@
         </div>
 
         <aside class="download-card" aria-label="Pobieranie aplikacji">
-          <span class="release-label">Wydanie testowe</span>
-          <h3>lewicowYT 1.9-beta</h3>
-          <p class="release-info">Wydanie beta · versionCode 20</p>
-          <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.9-beta/lewicowYT-1.9-beta-arm64.apk">
+          <span class="release-label">Wydanie stabilne</span>
+          <h3>lewicowYT 1.10</h3>
+          <p class="release-info">Pierwsza wersja bez oznaczenia beta · versionCode 23</p>
+          <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.10/lewicowYT-1.10-arm64.apk">
             Pobierz dla Androida<span data-apk-abi></span> <span class="button-arrow" aria-hidden="true">↓</span>
           </a>
           <p class="apk-variants" data-apk-variants hidden></p>
@@ -1619,24 +1620,28 @@
               <span>SHA-256 pliku</span>
               <button class="copy-button" id="copy-hash" type="button">Kopiuj</button>
             </div>
-            <code class="hash" id="release-hash">b2b9ea7e0f3f7079f33075f4a16b2f93e9023c2a999458137bda1abe6aa71b60</code>
+            <code class="hash" id="release-hash">6cece7310cd95cd206b895b916d31f33702d732e8211e2cc4e02de0cab41e3b9</code>
           </div>
           <div class="verification">
             <p class="verification-title">Weryfikacja APK</p>
             <div class="verification-links">
-              <a class="verification-link" data-vt-link href="https://www.virustotal.com/gui/file/b2b9ea7e0f3f7079f33075f4a16b2f93e9023c2a999458137bda1abe6aa71b60" target="_blank" rel="noopener noreferrer">
+              <a class="verification-link" data-vt-link href="https://www.virustotal.com/gui/file/6cece7310cd95cd206b895b916d31f33702d732e8211e2cc4e02de0cab41e3b9" target="_blank" rel="noopener noreferrer">
                 <span class="verification-mark" aria-hidden="true">VT</span>
-                <span data-vt-label>VirusTotal 1.9-beta · arm64</span>
+                <span data-vt-label>VirusTotal 1.10 · arm64</span>
                 <span class="verification-arrow" aria-hidden="true">↗</span>
               </a>
-              <a class="verification-link" data-mobsf-link href="lewicowYT-1.9-beta-arm64-MobSF.pdf" target="_blank" rel="noopener noreferrer">
+              <a class="verification-link" data-mobsf-link href="lewicowYT-1.10-beta-arm64-MobSF.pdf" target="_blank" rel="noopener noreferrer">
                 <span class="verification-mark" aria-hidden="true">PDF</span>
-                <span data-mobsf-label>Raport MobSF 1.9-beta · arm64</span>
+                <span data-mobsf-label>Raport MobSF 1.10 · arm64</span>
                 <span class="verification-arrow" aria-hidden="true">↗</span>
               </a>
             </div>
             <p class="verification-note">
-              VirusTotal oraz raport MobSF dotyczą finalnego APK 1.9-beta o sumie SHA-256 podanej powyżej
+              Wszystkie skany VirusTotal: <a href="https://www.virustotal.com/gui/file/6cece7310cd95cd206b895b916d31f33702d732e8211e2cc4e02de0cab41e3b9" target="_blank" rel="noopener noreferrer">arm64</a> · <a href="https://www.virustotal.com/gui/file/ef96cb72c9e4a56be85d5939de2f4d5b711085444df7795dc0c17cdc47a1e1b2" target="_blank" rel="noopener noreferrer">armv7</a> · <a href="https://www.virustotal.com/gui/file/b94e8da8b49140dae34764495d90facee98b4e6aced54bbf232daef363702e78" target="_blank" rel="noopener noreferrer">x64</a> · <a href="https://www.virustotal.com/gui/file/9c2b1d40a75587720501c18c49611f5532cb289040e483af60f0a6f5ed7b6342" target="_blank" rel="noopener noreferrer">uniwersalny</a>.
+              Raporty MobSF: <a href="lewicowYT-1.10-beta-arm64-MobSF.pdf" target="_blank" rel="noopener noreferrer">arm64</a> · <a href="lewicowYT-1.10-beta-all-universal-MobSF.pdf" target="_blank" rel="noopener noreferrer">uniwersalny</a>.
+            </p>
+            <p class="verification-note">
+              VirusTotal oraz raport MobSF dotyczą finalnego APK 1.10 o sumie SHA-256 podanej powyżej
               (po wybraniu innego wariantu linki i suma zmieniają się razem z nim). Raport MobSF jest opublikowany dla wariantów arm64
               i uniwersalnego; dla armv7 i x64 podajemy raport wersji uniwersalnej, która zawiera te same biblioteki natywne.
               Automatyczny skan nie stanowi gwarancji bezpieczeństwa;
@@ -1654,8 +1659,9 @@
         <h2 class="section-title">Krótko i konkretnie.</h2>
         <div class="faq-list">
           <details>
-            <summary>Co zmienia wersja 1.9-beta?</summary>
-            <p>Wersja 1.9-beta dodaje serwery społeczności (nowa zakładka z treściami od serwerów, którym ufasz, z regulaminem akceptowanym w aplikacji), powiadomienia o nowych filmach zgłaszane przez serwer zamiast ciągłego sprawdzania YouTube w tle (UnifiedPush, szyfrowane end-to-end), wbudowany Tor dla serwerów .onion oraz godziny powiadomień i powiadomienia na zegarek. Przy pierwszym uruchomieniu pokazuje regulamin aplikacji — do jego akceptacji aplikacja nie łączy się z serwerem domyślnym, który można zastąpić własnym. Wzmacnia też obsługę obrazów (jedyny dekoder JPEG XL z limitami rozmiaru, nowsze libjxl, libavif i dekoder AV1 dav1d, utwardzone biblioteki natywne) i dodaje ukryte ustawienie zaufania do certyfikatów użytkownika dla pracy przez proxy. Wersja 1.8-beta była skupiona głównie na wydajności: przewijanie i wyszukiwanie Historii nie liczy się już na wątku, który rysuje ekran, odświeżanie Historii jest szybsze, a miniatury i konwersja obrazów w tle są tańsze dla baterii. Dodaje też dwóch nowych twórców (Koroluk, PROsiaczek) i animowaną ikonkę zaplanowanej transmisji podczas pobierania opisu. Zawiera cały zakres poprzednich wersji: lokalną wyszukiwarkę Historii działającą offline, funkcję „Znajdź starszy”, mniejsze aktualizacje różnicowe oraz prywatność powiadomień na ekranie blokady z 1.7-beta; obsługę ReVanced i innych klientów YouTube z 1.6.1-beta; a także Ulubione, wysoki kontrast, poprawki TalkBack, pewniejsze działanie w tle i SQLite Bundled z 1.6-beta.</p>
+            <summary>Co zmienia wersja 1.10?</summary>
+            <p>Wersja 1.10 to pierwsze wydanie bez oznaczenia beta. Serwery społeczności łączą się domyślnie przez wbudowany Tor, więc nie widzą Twojego adresu IP. Serwer domyślny przeniósł się z Google Cloud do sieci Tor i wysyła wszystkim ten sam podpisany komunikat o nowym filmie; po aktualizacji aplikacja poprosi o ponowną akceptację regulaminu. Serwery można dodawać po nazwie, np. default.lewyt. Zewnętrzny dystrybutor powiadomień i awaryjny push Google są dostępne tylko po świadomym włączeniu opcji „Nieprywatny Tor”. Dochodzą też wskazówki dotyczące baterii dla telefonów różnych producentów, opcja „Oszczędny Tor”, uporządkowane ustawienia, nowsze biblioteki i poprawki po audytach kodu.</p>
+            <p>Wersja 1.9-beta dodała serwery społeczności (nowa zakładka z treściami od serwerów, którym ufasz, z regulaminem akceptowanym w aplikacji), powiadomienia o nowych filmach zgłaszane przez serwer zamiast ciągłego sprawdzania YouTube w tle (UnifiedPush, szyfrowane end-to-end), wbudowany Tor dla serwerów .onion oraz godziny powiadomień i powiadomienia na zegarek. Przy pierwszym uruchomieniu pokazuje regulamin aplikacji — do jego akceptacji aplikacja nie łączy się z serwerem domyślnym, który można zastąpić własnym. Wzmacnia też obsługę obrazów (jedyny dekoder JPEG XL z limitami rozmiaru, nowsze libjxl, libavif i dekoder AV1 dav1d, utwardzone biblioteki natywne) i dodaje ukryte ustawienie zaufania do certyfikatów użytkownika dla pracy przez proxy. Wersja 1.8-beta była skupiona głównie na wydajności: przewijanie i wyszukiwanie Historii nie liczy się już na wątku, który rysuje ekran, odświeżanie Historii jest szybsze, a miniatury i konwersja obrazów w tle są tańsze dla baterii. Dodaje też dwóch nowych twórców (Koroluk, PROsiaczek) i animowaną ikonkę zaplanowanej transmisji podczas pobierania opisu. Zawiera cały zakres poprzednich wersji: lokalną wyszukiwarkę Historii działającą offline, funkcję „Znajdź starszy”, mniejsze aktualizacje różnicowe oraz prywatność powiadomień na ekranie blokady z 1.7-beta; obsługę ReVanced i innych klientów YouTube z 1.6.1-beta; a także Ulubione, wysoki kontrast, poprawki TalkBack, pewniejsze działanie w tle i SQLite Bundled z 1.6-beta.</p>
           </details>
           <details>
             <summary>Jak działają automatyczne aktualizacje?</summary>
@@ -1675,11 +1681,11 @@
           </details>
           <details>
             <summary>Czy powiadomienia działają przy wyłączonym ekranie?</summary>
-            <p>Aplikacja ma jeden mechanizm nastawiony na możliwie pewne działanie przy wygaszonym ekranie. Wymaga dostępu „Alarmy i przypomnienia”, a dla największej niezawodności także ustawienia baterii „Bez ograniczeń”. Nadal przeszkodzić mogą brak sieci, wymuszone zatrzymanie albo szczególnie agresywna nakładka producenta.</p>
+            <p>Tak. Aplikacja utrzymuje połączenie z serwerem przez wbudowany Tor, dlatego Android pokazuje stałe, ciche powiadomienie, które można ukryć. Dla największej niezawodności ustaw baterię na „Bez ograniczeń”; w Ustawieniach znajdziesz wskazówki dla swojego telefonu. Nadal przeszkodzić mogą brak sieci, wymuszone zatrzymanie albo szczególnie agresywna nakładka producenta.</p>
           </details>
           <details>
             <summary>Czy pewniejsze powiadomienia zużywają więcej baterii?</summary>
-            <p>Mogą zużyć nieco więcej energii niż wcześniejsze tryby, które Android często opóźniał. Przy typowych ustawieniach różnica powinna być niewielka, ale sprawdzanie co 15 minut i obserwowanie wielu kanałów może być zauważalne. Klucz API może przyspieszyć dłuższą historię, lecz nie gwarantuje mniejszego zużycia baterii.</p>
+            <p>Stałe połączenie przez Tor zużywa trochę energii, ale telefon nie odpytuje już ciągle YouTube w tle. Domyślnie włączona opcja „Oszczędny Tor” ogranicza dodatkowy ruch. Jeśli wolisz oszczędzać baterię, wyłącz „Powiadomienia natychmiastowe”; powiadomienia będą wtedy przychodzić z opóźnieniem.</p>
           </details>
           <details>
             <summary>Czy projekt jest oficjalnie powiązany z YouTube?</summary>
@@ -1696,11 +1702,11 @@
             <p class="section-kicker">Gotowe?</p>
             <h2>Zbuduj własną, spokojniejszą listę twórców.</h2>
             <p>
-              Pobierz wersję beta, sprawdź ją na swoim urządzeniu i zgłoś znalezione problemy
+              Pobierz aplikację, sprawdź ją na swoim urządzeniu i zgłoś znalezione problemy
               w repozytorium. Kod oraz dokumentacja bezpieczeństwa są publicznie dostępne.
             </p>
             <div class="actions">
-              <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.9-beta/lewicowYT-1.9-beta-arm64.apk">Pobierz 1.9-beta<span data-apk-abi></span> ↓</a>
+              <a class="button button-primary" data-apk-primary href="https://github.com/emmunioo/lewicowyt/releases/download/v1.10/lewicowYT-1.10-arm64.apk">Pobierz 1.10<span data-apk-abi></span> ↓</a>
               <a class="button button-secondary" href="https://github.com/emmunioo/lewicowyt/issues" target="_blank" rel="noopener noreferrer">Zgłoś problem ↗</a>
             </div>
           </div>
@@ -1729,7 +1735,7 @@
       </p>
       <nav class="footer-links" aria-label="Linki w stopce">
         <a href="https://github.com/emmunioo/lewicowyt" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/emmunioo/lewicowyt/releases/tag/v1.9-beta" target="_blank" rel="noopener noreferrer">Wydanie</a>
+        <a href="https://github.com/emmunioo/lewicowyt/releases/tag/v1.10" target="_blank" rel="noopener noreferrer">Wydanie</a>
         <a href="https://github.com/emmunioo/lewicowyt/blob/main/SECURITY_AUDIT.md" target="_blank" rel="noopener noreferrer">Bezpieczeństwo</a>
         <a href="protokol-serwera.html">Protokół serwera</a>
         <a href="https://github.com/emmunioo/lewicowyt/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Licencja</a>
@@ -1850,12 +1856,12 @@
           ? `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(bytes / 1048576)} MB`
           : "";
 
-      // skróty SHA-256 APK wydania 1.9-beta (VirusTotal) i raporty MobSF opublikowane na tej stronie
+      // skróty SHA-256 APK wydania 1.10 (VirusTotal) i raporty MobSF opublikowane na tej stronie
       const releaseVerification = {
-        arm64: { sha256: "b2b9ea7e0f3f7079f33075f4a16b2f93e9023c2a999458137bda1abe6aa71b60", mobsf: "lewicowYT-1.9-beta-arm64-MobSF.pdf", mobsfVariant: "arm64" },
-        armv7: { sha256: "9c74a68424f6729b92a51dbe3edb24d9781be875cdadf2d089459af6685cf433", mobsf: "lewicowYT-1.9-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
-        x64: { sha256: "a6c377dbe380f2faf0066b58ac2614f08a84988da7246fec04aa56a084415bb5", mobsf: "lewicowYT-1.9-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
-        universal: { sha256: "d6c50cdf58610013bcfa1ab296a405c86ae8907a36c9ecad0751f2b4b71b0499", mobsf: "lewicowYT-1.9-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
+        arm64: { sha256: "6cece7310cd95cd206b895b916d31f33702d732e8211e2cc4e02de0cab41e3b9", mobsf: "lewicowYT-1.10-beta-arm64-MobSF.pdf", mobsfVariant: "arm64" },
+        armv7: { sha256: "ef96cb72c9e4a56be85d5939de2f4d5b711085444df7795dc0c17cdc47a1e1b2", mobsf: "lewicowYT-1.10-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
+        x64: { sha256: "b94e8da8b49140dae34764495d90facee98b4e6aced54bbf232daef363702e78", mobsf: "lewicowYT-1.10-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
+        universal: { sha256: "9c2b1d40a75587720501c18c49611f5532cb289040e483af60f0a6f5ed7b6342", mobsf: "lewicowYT-1.10-beta-all-universal-MobSF.pdf", mobsfVariant: "uniwersalny" },
       };
 
       const setupApkVariants = async () => {
@@ -1894,7 +1900,7 @@
           // skrót SHA-256 na karcie dotyczy pobieranego pliku
           const digest = chosen.digest?.replace(/^sha256:/, "");
           if (digest && hash) hash.textContent = digest;
-          // VirusTotal i raport MobSF odpowiadają wybranemu wariantowi (sumy z wydania 1.9-beta; MobSF: arm64 i uniwersalny)
+          // VirusTotal i raport MobSF odpowiadają wybranemu wariantowi (sumy z wydania 1.10; MobSF: arm64 i uniwersalny)
           const info = releaseVerification[device.abi];
           if (info) {
             const vt = document.querySelector("[data-vt-link]");
@@ -1902,9 +1908,9 @@
             const mobsf = document.querySelector("[data-mobsf-link]");
             const mobsfLabel = document.querySelector("[data-mobsf-label]");
             if (vt) vt.href = `https://www.virustotal.com/gui/file/${info.sha256}`;
-            if (vtLabel) vtLabel.textContent = `VirusTotal 1.9-beta · ${device.abi}`;
+            if (vtLabel) vtLabel.textContent = `VirusTotal 1.10 · ${device.abi}`;
             if (mobsf) mobsf.href = info.mobsf;
-            if (mobsfLabel) mobsfLabel.textContent = `Raport MobSF 1.9-beta · ${info.mobsfVariant}`;
+            if (mobsfLabel) mobsfLabel.textContent = `Raport MobSF 1.10 · ${info.mobsfVariant}`;
           }
         } else if (universal && device.abi === null && hasAbiFiles) {
           // 32-bitowy x86: nic nie pasuje, podajemy plik uniwersalny i uczciwą informację
