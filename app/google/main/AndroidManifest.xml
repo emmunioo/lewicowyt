@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nakładka manifestu WERSJI GOOGLE PLAY (wariant `google`, AAB: ./gradlew :app:bundleGoogleRelease).
+  Wspólna część jest w app/czesc_wspolna/main/AndroidManifest.xml. Ta wersja:
+   - aktualizuje się wyłącznie przez Google Play (Play In-App Updates — biblioteka com.google.android.play:app-update),
+   - nie ma samoaktualizacji, REQUEST_INSTALL_PACKAGES ani REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (te są tylko w app/github).
+
+  NOTE FOR GOOGLE PLAY REVIEWERS: this build does not request REQUEST_INSTALL_PACKAGES or
+  REQUEST_IGNORE_BATTERY_OPTIMIZATIONS and contains no self-update mechanism. Updates are delivered
+  exclusively by Google Play (in-app updates use the official Play Core app-update library).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application />
+</manifest>

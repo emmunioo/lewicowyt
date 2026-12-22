@@ -1,0 +1,596 @@
+[
+  {
+    "id": "co-to-bedzie",
+    "name": "Co to będzie",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Cotobedzie",
+        "externalId": "UCmboZKq8UHo3i5HZGtLx_eQ"
+      }
+    ]
+  },
+  {
+    "id": "ralindel",
+    "name": "Ralindel",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@ralindel",
+        "externalId": "UCM0XopUZWDFr44S7-Yh2z0g"
+      }
+    ]
+  },
+  {
+    "id": "myslec-glebiej",
+    "name": "Myśleć Głębiej",
+    "profileChannelId": "UC1DbpEM6ve_ugCGwRVRmAMA",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@myslecglebiejluzniej",
+        "externalId": "UCXDlRb5RjgkoHN3E1Ilf0vA"
+      },
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/MyslecGlebiej",
+        "externalId": "UC1DbpEM6ve_ugCGwRVRmAMA"
+      }
+    ]
+  },
+  {
+    "id": "synmojegotaty",
+    "name": "SynMojegoTaty",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Przewa%C5%BCnieRozmowa",
+        "externalId": "UC36Ob-zs0N_HXAVq558uXVA"
+      }
+    ]
+  },
+  {
+    "id": "gilotyna-tv",
+    "name": "Gilotyna TV",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@gilotynaTV",
+        "externalId": "UC7N4N58I5bw6PK222hxgOdw"
+      }
+    ]
+  },
+  {
+    "id": "nazwex",
+    "name": "Nazwex",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Nazwex",
+        "externalId": "UCOMc9Krrp4QPNkG70XN1YjQ"
+      }
+    ]
+  },
+  {
+    "id": "podami",
+    "name": "PoDaMi",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@kanalPoDaMi",
+        "externalId": "UCNGLrRG1Rnzz7GrCcMNNuyA"
+      }
+    ]
+  },
+  {
+    "id": "kemporium",
+    "name": "Kemporium",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Kemporium",
+        "externalId": "UCoaIm7ATrK4ItBA-yRCHDzw"
+      }
+    ]
+  },
+  {
+    "id": "krytyka-polityczna",
+    "name": "Krytyka Polityczna",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@KrytykaPolitycznaTV",
+        "externalId": "UCHWB1dvebBlXIHUSuUQSrxQ"
+      }
+    ]
+  },
+  {
+    "id": "holizm-jakub-zynis",
+    "name": "Holizm / Jakub Żynis",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@holizm",
+        "externalId": "UCwv5NcIaTTXcxiEsFprm4Kg"
+      }
+    ]
+  },
+  {
+    "id": "lukasz-stelmach",
+    "name": "Łukasz Stelmach",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@lstelmach89",
+        "externalId": "UCAPX55k_DK-mjhCY-zQ-klw"
+      }
+    ]
+  },
+  {
+    "id": "kasia-babis-babis-media-live",
+    "name": "Kasia Babis (Babis Media Live)",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@BabisMediaLive",
+        "externalId": "UC2Eox_aifU57gIF3tkN0IbA"
+      },
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@kasiababischannel",
+        "externalId": "UCG0NdlO9xadSCCtkcAlyWxw"
+      }
+    ]
+  },
+  {
+    "id": "doma-gorajek",
+    "name": "Doma Gorajek",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@domagorajek",
+        "externalId": "UCyUo1cc5_Oq8ZpfudF3ZkNg"
+      }
+    ]
+  },
+  {
+    "id": "romb",
+    "name": "ROMB",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://youtube.com/@romb1ee",
+        "externalId": "UCnVVulmnlME8AFCbTddjZ1A"
+      }
+    ]
+  },
+  {
+    "id": "lewy-interes",
+    "name": "Lewy Interes",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@LewyInteresPodcast",
+        "externalId": "UCHRbFrIkAqRebQ1KPB0GAZg"
+      }
+    ]
+  },
+  {
+    "id": "czytu-czytu",
+    "name": "Czytu Czytu",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@czytuczytupodcast8611",
+        "externalId": "UCfileU36Qdn2Ane5Wod7mqQ"
+      }
+    ]
+  },
+  {
+    "id": "michalina-kobla",
+    "name": "Michalina Kobla",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@michalinakobla",
+        "externalId": "UC30KgD9SvJSO6wgNKIup_bA"
+      }
+    ]
+  },
+  {
+    "id": "ania-gemma",
+    "name": "Ania Gemma",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@AniaGemma",
+        "externalId": "UC5Lci23YNxCCudOZmunmriw"
+      }
+    ]
+  },
+  {
+    "id": "pojecia-przy-pracy",
+    "name": "Pojęcia przy pracy",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@pppracy",
+        "externalId": "UCvX5pUki31Bs3y28bvPY6Jg"
+      }
+    ]
+  },
+  {
+    "id": "mistycyzm-popkulturowy",
+    "name": "Mistycyzm Popkulturowy",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@MistyPop",
+        "externalId": "UCiB1NgAw-H7DNo-lgGsezCw"
+      },
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@MistyPopGRY/featured",
+        "externalId": "UClqAzUH189WCxw34M4Y1-eA"
+      }
+    ]
+  },
+  {
+    "id": "orestes-kowalski",
+    "name": "Orestes Kowalski",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@orestes.kowalski",
+        "externalId": "UCScI9-djrBPkIZ5UyUzaQwQ"
+      }
+    ]
+  },
+  {
+    "id": "domowy-survival",
+    "name": "Domowy Survival",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@domowysurvival/featured",
+        "externalId": "UCtgwI4OVMGw_deAYE7pqcww"
+      }
+    ]
+  },
+  {
+    "id": "jak-dziala-system",
+    "name": "Jak Działa System?",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@jakdzialasystem",
+        "externalId": "UChSAxjMi_i04_mcYFMbWYwA"
+      }
+    ]
+  },
+  {
+    "id": "stronnictwo-popularow",
+    "name": "Stronnictwo Popularów",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@stronnictwopopularow6718",
+        "externalId": "UCMKZyjmnJ4neLD1uu1bb3Gw"
+      }
+    ]
+  },
+  {
+    "id": "michal-idasiak",
+    "name": "Michał IDasiak",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@MichaIDasiak",
+        "externalId": "UCQoWwO8XEA6B1ROmuaZ-iRw"
+      }
+    ]
+  },
+  {
+    "id": "kolektyw-filmowy",
+    "name": "Kolektyw filmowy",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@kolektywfilmowy5348",
+        "externalId": "UCetxq4gJcqEwKbH_t5E7bNg"
+      }
+    ]
+  },
+  {
+    "id": "kawka-z-kaffka",
+    "name": "Kawka z kaffką",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@juliakaffka",
+        "externalId": "UCNv4cxY-YSQlvrmsDE2mLdQ"
+      }
+    ]
+  },
+  {
+    "id": "pro-publico-bono",
+    "name": "Pro Publico Bono",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@ProPublicoBono",
+        "externalId": "UCsBqlC1W2sQqypjgytnWdMw"
+      }
+    ]
+  },
+  {
+    "id": "transgrysy",
+    "name": "TransGrysy",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@TransGrysy",
+        "externalId": "UC3Jy_t3QVX5ZbD8oWiATXsw"
+      }
+    ]
+  },
+  {
+    "id": "kryspin-sobczak",
+    "name": "Kryspin Sobczak",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@KryspinSobczak/videos",
+        "externalId": "UCA6V5LhnFt5gOHg2IGvOVVw"
+      }
+    ]
+  },
+  {
+    "id": "czaban-robi-raban",
+    "name": "Czaban Robi Raban",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Czabanrobiraban",
+        "externalId": "UCtWuuyXHgANtM-V0mpddkUQ"
+      }
+    ]
+  },
+  {
+    "id": "podcastex",
+    "name": "Podcastex",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Podcastex",
+        "externalId": "UCP_vrLsdZN4XNgoxgCxPzhg"
+      }
+    ]
+  },
+  {
+    "id": "program-polityczny",
+    "name": "Program Polityczny",
+    "sources": [
+      {
+        "type": "PLAYLIST",
+        "url": "https://www.youtube.com/playlist?list=PLtvjdkxi9_FFKd_k5GZwzNLREdxwPC4LN",
+        "externalId": "PLtvjdkxi9_FFKd_k5GZwzNLREdxwPC4LN"
+      }
+    ]
+  },
+  {
+    "id": "dem3000",
+    "name": "Dem3000",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Dem3000",
+        "externalId": "UCof4jJ9hM9RLsBII8laZI5A"
+      }
+    ]
+  },
+  {
+    "id": "lekcjareligii-pl-janusz-omylinski",
+    "name": "lekcjareligii.pl Janusz Omyliński",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@lekcjareligiipl",
+        "externalId": "UCwberQU7c-3pb1jarmb6PNw"
+      }
+    ]
+  },
+  {
+    "id": "pitau",
+    "name": "PiTau",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@pitau4365/featured",
+        "externalId": "UCGrWrLwjWPBuGeL4Ul-nvAg"
+      }
+    ]
+  },
+  {
+    "id": "emilia-kordas",
+    "name": "Emilia Kordas",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@EmiliaKordas/videos",
+        "externalId": "UCW20bou5g3q9XbiBbI8BQpA"
+      }
+    ]
+  },
+  {
+    "id": "kinocentryk",
+    "name": "Kinocentryk",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@kinocentryk",
+        "externalId": "UCgo8qyeSzKFlcUWY-noDXlg"
+      }
+    ]
+  },
+  {
+    "id": "lukasz-malinowski",
+    "name": "Łukasz Malinowski",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@ukaszmalinowski5846",
+        "externalId": "UCaF0AjKWa7fUX7f5aycIlXg"
+      }
+    ]
+  },
+  {
+    "id": "pan-od-filozofii",
+    "name": "Pan od filozofii",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@PanodFilozofii",
+        "externalId": "UCih65M0vAt17MJru6bsOtRQ"
+      }
+    ]
+  },
+  {
+    "id": "mao-powiedziane",
+    "name": "Mao Powiedziane",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@MaoPowiedziane",
+        "externalId": "UCwqTxnEV44Z3rQVyQqWVRwg"
+      }
+    ]
+  },
+  {
+    "id": "farma-rzepy",
+    "name": "Farma Rzepy",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@farma_rzepy",
+        "externalId": "UC90p6cQ80QXI1UuO7smoE5w"
+      }
+    ]
+  },
+  {
+    "id": "neomysliciele",
+    "name": "Neomyśliciele",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Neomy%C5%9Bliciele",
+        "externalId": "UCPgCzvrInvJpw-3j1S3HNZg"
+      }
+    ]
+  },
+  {
+    "id": "czerwony-front",
+    "name": "Czerwony front",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@czerwonyfront6493",
+        "externalId": "UC9ARVGd2W8sLehmmAsLQEdg"
+      }
+    ]
+  },
+  {
+    "id": "pozjadane",
+    "name": "Pozjadane",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@pozjadane9148",
+        "externalId": "UCN1VFXguj4CqJTjY3wS5NsA"
+      }
+    ]
+  },
+  {
+    "id": "ezekiel",
+    "name": "Ezekiel",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@PlatekZbozowy",
+        "externalId": "UClQMYA_aCD0pU519LY_hT4w"
+      }
+    ]
+  },
+  {
+    "id": "fiat-money",
+    "name": "fiat_money",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@fiat_money",
+        "externalId": "UCm6aYLFyvSstBYNup2N1GXg"
+      }
+    ]
+  },
+  {
+    "id": "transmisje-krytyczne",
+    "name": "Transmisje Krytyczne",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@transmisjekrytyczne",
+        "externalId": "UCJ-4xz1nMPtduM9wxNIO9Tg"
+      }
+    ]
+  },
+  {
+    "id": "remigiusz-cetnar",
+    "name": "Remigiusz Cetnar",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Remigiusz.Cetnar",
+        "externalId": "UCpCj2CFfVsnICeMaLAXl9uw"
+      }
+    ]
+  },
+  {
+    "id": "koroluk",
+    "name": "Koroluk",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@Koroluk",
+        "externalId": "UCYy-O0x1LzUVua1e2oGO-bg"
+      }
+    ]
+  },
+  {
+    "id": "prosiaczek",
+    "name": "PROsiaczek",
+    "profileChannelId": "UCQhjrIQpR7MkVDWdtktOuUg",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@PROsiaczekPRO",
+        "externalId": "UCQhjrIQpR7MkVDWdtktOuUg"
+      },
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@PROsiaczekPRO_LIVE",
+        "externalId": "UClvc3CoMndvfwr6twrnq0Wg"
+      }
+    ]
+  },
+  {
+    "id": "vrzenie",
+    "name": "vrzenie",
+    "sources": [
+      {
+        "type": "CHANNEL",
+        "url": "https://www.youtube.com/@vrzenie",
+        "externalId": "UCRIBFMa4GU47JPReORqpJ4A"
+      }
+    ]
+  }
+]

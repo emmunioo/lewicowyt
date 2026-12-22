@@ -1,10 +1,10 @@
 plugins {
-    id("com.android.application") version "9.4.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.3.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false
+    id("com.android.application") version "9.5.3" apply false
+    // Kotlin wbudowany w AGP 9 (bez wtyczki org.jetbrains.kotlin.android); wtyczka Compose w tej samej wersji co Kotlin
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
     // Przetwarza app/google-services.json i wstrzykuje konfigurację Firebase
     // (FCM). Wymagane, by aplikacja odbierała powiadomienia z serwera 1.9.
-    id("com.google.gms.google-services") version "4.4.2" apply false
+    id("com.google.gms.google-services") version "4.6.0" apply false
 }
 
 // Wszystkie odtwarzalne wyniki Gradle zapisujemy poza katalogiem źródeł.

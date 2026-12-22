@@ -17,8 +17,8 @@ $ytDlpExeSha256 = '66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3
 $libJxlUrl = "https://github.com/libjxl/libjxl/releases/download/v$libJxlVersion/jxl-x64-windows-static.7z"
 $sevenZipUrl = 'https://www.7-zip.org/a/7zr.exe'
 $sevenZipSha256 = '56b8cc9f4971cef253644fafe54063ed7fdca551d4dee0f8c6baa81b855acd72'
-$catalogPath = Join-Path $ProjectRoot 'app\src\main\assets\creators.json'
-$outputDirectory = Join-Path $ProjectRoot 'app\src\main\assets\bundled_avatars'
+$catalogPath = Join-Path $ProjectRoot 'app\czesc_wspolna\main\assets\creators.json'
+$outputDirectory = Join-Path $ProjectRoot 'app\czesc_wspolna\main\assets\bundled_avatars'
 $manifestPath = Join-Path $outputDirectory 'manifest.json'
 $buildRoot = [IO.Path]::GetFullPath((Join-Path $ProjectRoot '..\KOMPILACJA'))
 $toolRoot = Join-Path $buildRoot "tools\libjxl-$libJxlVersion"
@@ -248,7 +248,7 @@ try {
     }
     if (Test-Path -LiteralPath $outputDirectory) {
         $resolvedOutput = [IO.Path]::GetFullPath($outputDirectory)
-        $resolvedAssets = [IO.Path]::GetFullPath((Join-Path $ProjectRoot 'app\src\main\assets'))
+        $resolvedAssets = [IO.Path]::GetFullPath((Join-Path $ProjectRoot 'app\czesc_wspolna\main\assets'))
         if (-not $resolvedOutput.StartsWith($resolvedAssets + [IO.Path]::DirectorySeparatorChar)) {
             throw 'Odmowa usuniecia katalogu poza assets.'
         }

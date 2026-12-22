@@ -2,7 +2,6 @@
 .gradle
 /local.properties
 /.idea/
-/.agents/
 /.kotlin/
 .DS_Store
 /build
@@ -11,6 +10,10 @@
 .cxx
 app/build
 /app/release/
+# wyjście kreatora „Generate Signed App Bundle or APK” (app/<wariant>/release) — nie kod;
+# app/czesc_wspolna/release to KOD wariantu release (zestaw źródeł), więc wracamy go do publikacji
+/app/*/release/
+!/app/czesc_wspolna/release/
 *.apk
 *.aab
 *.apks
@@ -47,3 +50,9 @@ replay_pid*.log
 /server/
 /serwer-spolecznosci-test/
 /tools/archiwum/
+
+# Odłożone logi i stare dane robocze (raporty awarii JVM, dawny katalog build)
+/logi-dane/
+
+# Kopie zapasowe plików roboczych — nie publikujemy
+*.bak-*

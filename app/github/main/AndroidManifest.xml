@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nakładka manifestu WERSJI GITHUB (warianty arm64 / armv7 / x64 / universal — wydania z GitHub Releases).
+  Wspólna część jest w app/czesc_wspolna/main/AndroidManifest.xml; tu tylko to, czego nie ma wersja Google Play:
+   - samoaktualizacja z GitHub Releases (instalacja pobranego, sprawdzonego APK przez systemowy instalator),
+   - bezpośrednia prośba o wyłączenie optymalizacji baterii (jedno dotknięcie zamiast przechodzenia przez ustawienia).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- instalacja pobranej aktualizacji (systemowy instalator i tak pyta użytkownika o zgodę) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!--
+      Systemowe okno „Zezwolić na działanie w tle bez ograniczeń?" (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).
+      Wbudowany odbiór powiadomień trzyma jedno połączenie przez Tor w usłudze pierwszoplanowej; po zabiciu procesu
+      Android 12+ pozwala ją ponownie uruchomić z tła tylko aplikacji zwolnionej z optymalizacji baterii.
+      Tylko wersja GitHub — wersja Google Play prowadzi do ekranu ustawień aplikacji (zasady Google Play).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <queries>
+        <!-- wskazanie systemowego instalatora dla pobranej aktualizacji (UpdateInstallActivity) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
+
+    <application>
+        <activity
+            android:name=".updates.UpdateInstallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update-files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
+        </provider>
+    </application>
+</manifest>

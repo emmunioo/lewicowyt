@@ -1,6 +1,6 @@
 # Źródło listy twórców
 
-`app/src/main/assets/creators.json` przygotowano z publicznych adresów kanałów
+`app/czesc_wspolna/main/assets/creators.json` przygotowano z publicznych adresów kanałów
 i playlist YouTube zebranych wcześniej w lokalnym arkuszu roboczym. Arkusz
 nie jest częścią publikowanego repozytorium.
 

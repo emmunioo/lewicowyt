@@ -16,3 +16,12 @@ gradlew text eol=lf
 *.webp binary
 *.xlsx binary
 
+
+# Pliki testowe i zasoby porównywane bajt w bajt — bez zamiany końców linii
+*.bin binary
+*.xdelta binary
+*.jxl binary
+*.mp4 binary
+*.webm binary
+*.ogg binary
+*.jar binary

@@ -167,7 +167,7 @@ Build → Generate Signed App Bundle or APK → APK → Create new…
 
 Pliku klucza nie przechowuj w katalogu projektu ani w chmurze razem z hasłem.
 Przed pierwszym publicznym wydaniem utwórz nowe hasło offline i nie przekazuj
-go w komunikatorze ani rozmowie z asystentem. Zachowaj je w menedżerze haseł
+go w komunikatorze ani nikomu innemu. Zachowaj je w menedżerze haseł
 oraz w osobnej, zaszyfrowanej kopii awaryjnej.
 
 ## Ustawienia bieżącego wydania
@@ -210,7 +210,7 @@ nie plikiem przeznaczonym do publikacji.
 ## Kontrola APK przed publikacją
 
 Najpierw upewnij się, że APK powstał **z bieżących źródeł** (data pliku nowsza niż ostatnie zmiany w
-`app/src`) i że w folderze, z którego wgrywasz, nie ma starszych buildów ani debug APK.
+`app/czesc_wspolna` i `app/github`) i że w folderze, z którego wgrywasz, nie ma starszych buildów ani debug APK.
 
 Dla każdego z czterech plików (narzędzia z Android SDK `build-tools/36.0.0`):
 

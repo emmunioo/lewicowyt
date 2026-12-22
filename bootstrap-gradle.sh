@@ -3,8 +3,8 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 DIR="$ROOT/gradle/wrapper"
 JAR="$DIR/gradle-wrapper.jar"
-URL="https://raw.githubusercontent.com/gradle/gradle/v8.13.0/gradle/wrapper/gradle-wrapper.jar"
-EXPECTED="81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f"
+URL="https://raw.githubusercontent.com/gradle/gradle/v9.9.3/gradle/wrapper/gradle-wrapper.jar"
+EXPECTED="621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8"
 mkdir -p "$DIR"
 if [ ! -s "$JAR" ]; then
   if command -v curl >/dev/null 2>&1; then
